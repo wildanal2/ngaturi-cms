@@ -17,6 +17,7 @@ import {
   isTrialActive,
   maxInvitationsFor,
   planLabel,
+  slugEditBlock,
 } from "./entitlement";
 
 const inv = (o: Partial<Invitation>) => o as Invitation;
@@ -280,5 +281,64 @@ describe("invitationStage", () => {
       expiresAt: new Date(Date.now() - 86_400_000),
     });
     expect(s.stage).toBe("expired");
+  });
+});
+
+describe("slugEditBlock (issue #19)", () => {
+  // Hari H: 14 Feb 2027 WIB. Acara jam 08:00 WIB = 01:00 UTC.
+  const eventDate = new Date("2027-02-14T08:00:00+07:00");
+  const paid = inv({ plan: "basic", isPaid: true, eventDate });
+
+  it("blocks every unpaid invitation, even during an active trial", () => {
+    const trial = inv({
+      plan: "free_trial",
+      isPaid: false,
+      editExpiresAt: new Date("2027-01-04T00:00:00.000Z"),
+      eventDate,
+    });
+    expect(slugEditBlock(trial, new Date("2027-01-02T00:00:00.000Z"))).toBe(
+      "free",
+    );
+    expect(slugEditBlock({ ...trial, eventDate: null })).toBe("free");
+  });
+
+  it("allows a paid invitation until the end of the day before the event (WIB)", () => {
+    expect(slugEditBlock(paid, new Date("2027-01-01T00:00:00.000Z"))).toBeNull();
+    // 13 Feb 23:59:59 WIB
+    expect(
+      slugEditBlock(paid, new Date("2027-02-13T23:59:59+07:00")),
+    ).toBeNull();
+  });
+
+  it("locks a paid invitation from 00:00 WIB on the event day onwards", () => {
+    // 14 Feb 00:00 WIB is still 13 Feb in UTC.
+    expect(slugEditBlock(paid, new Date("2027-02-14T00:00:00+07:00"))).toBe(
+      "event_day",
+    );
+    expect(slugEditBlock(paid, new Date("2027-02-14T20:00:00+07:00"))).toBe(
+      "event_day",
+    );
+    expect(slugEditBlock(paid, new Date("2027-03-01T00:00:00.000Z"))).toBe(
+      "event_day",
+    );
+  });
+
+  it("uses the WIB calendar day of a late-evening event", () => {
+    // 20 Feb 23:30 WIB = 20 Feb 16:30 UTC; hari H tetap 20 Feb WIB.
+    const late = inv({
+      plan: "premium",
+      isPaid: true,
+      eventDate: new Date("2027-02-20T23:30:00+07:00"),
+    });
+    expect(
+      slugEditBlock(late, new Date("2027-02-19T23:59:59+07:00")),
+    ).toBeNull();
+    expect(slugEditBlock(late, new Date("2027-02-20T00:00:00+07:00"))).toBe(
+      "event_day",
+    );
+  });
+
+  it("allows a paid invitation without an event date", () => {
+    expect(slugEditBlock({ ...paid, eventDate: null })).toBeNull();
   });
 });

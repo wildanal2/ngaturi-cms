@@ -17,6 +17,7 @@ import { DeleteInvitation } from "@/components/dashboard/delete-invitation";
 import { InvitationLink } from "@/components/dashboard/invitation-link";
 import { DelegateAccess } from "@/components/dashboard/delegate-access";
 import { readDelegateStatus } from "@/lib/invitation/delegation";
+import { slugEditBlock } from "@/lib/invitation/entitlement";
 import { PaymentSandboxNotice } from "@/components/payment-sandbox-notice";
 
 export default async function InvitationDetailPage({
@@ -139,6 +140,7 @@ export default async function InvitationDetailPage({
         invitationId={inv.id}
         slug={inv.slug}
         appUrl={env.BETTER_AUTH_URL}
+        editBlock={slugEditBlock(inv, new Date(nowMs))}
       />
 
       {inv.status === "published" ? <ShareBox url={url} /> : null}

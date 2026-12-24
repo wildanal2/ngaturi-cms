@@ -1,18 +1,25 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Check, Link2, Pencil } from "lucide-react";
+import { Check, Link2, Lock, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { updateInvitationSlug } from "@/lib/invitation/actions";
+import {
+  SLUG_EDIT_BLOCK_MESSAGE,
+  type SlugEditBlock,
+} from "@/lib/invitation/entitlement";
 
 export function InvitationLink({
   invitationId,
   slug,
   appUrl,
+  editBlock,
 }: {
   invitationId: string;
   slug: string;
   appUrl: string;
+  /** Alasan tautan tidak bisa diubah; `null` jika boleh diubah. */
+  editBlock: SlugEditBlock | null;
 }) {
   const base = appUrl.replace(/\/$/, "");
   const [current, setCurrent] = useState(slug);
@@ -57,16 +64,18 @@ export function InvitationLink({
           >
             <Check size={13} /> Salin
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              setDraft(current);
-              setEditing(true);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs hover:bg-cream-200"
-          >
-            <Pencil size={13} /> Ubah nama tautan
-          </button>
+          {editBlock ? null : (
+            <button
+              type="button"
+              onClick={() => {
+                setDraft(current);
+                setEditing(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs hover:bg-cream-200"
+            >
+              <Pencil size={13} /> Ubah nama tautan
+            </button>
+          )}
         </div>
       ) : (
         <div className="mt-2 space-y-2">
@@ -104,6 +113,20 @@ export function InvitationLink({
           </div>
         </div>
       )}
+
+      {editBlock && !editing ? (
+        <p className="mt-2 flex items-center gap-1.5 text-[11px] text-muted">
+          <Lock size={11} /> {SLUG_EDIT_BLOCK_MESSAGE[editBlock]}
+          {editBlock === "free" ? (
+            <a
+              href={`/invitations/${invitationId}/unlock`}
+              className="font-medium text-forest underline underline-offset-2"
+            >
+              Upgrade
+            </a>
+          ) : null}
+        </p>
+      ) : null}
 
       {current !== slug ? (
         <p className="mt-2 text-[11px] text-gold">
