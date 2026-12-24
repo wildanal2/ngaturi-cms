@@ -21,11 +21,15 @@ const fraunces = localFont({
   display: "swap",
 });
 
+// Template-only faces (invitation sections). Not preloaded: every page links
+// this root layout, and preloading them on marketing pages spent mobile
+// bandwidth before first paint (#26). @font-face still loads them on demand.
 const parisienne = localFont({
   src: "../assets/fonts/parisienne-latin.woff2",
   variable: "--font-parisienne",
   weight: "400",
   display: "swap",
+  preload: false,
 });
 
 const philosopher = localFont({
@@ -35,6 +39,7 @@ const philosopher = localFont({
   ],
   variable: "--font-philosopher",
   display: "swap",
+  preload: false,
 });
 
 const cormorant = localFont({
@@ -42,6 +47,7 @@ const cormorant = localFont({
   variable: "--font-cormorant",
   weight: "400 700",
   display: "swap",
+  preload: false,
 });
 
 const SITE_NAME = "Ngaturi";

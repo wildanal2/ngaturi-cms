@@ -78,45 +78,43 @@ export default async function Home() {
           <CornerFloral className="m-float-slow pointer-events-none absolute -right-16 top-28 hidden h-56 w-56 -scale-x-100 text-wine/15 lg:block" />
 
           <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 pt-16 pb-24 sm:pt-24 lg:grid-cols-[1.05fr_0.95fr]">
+            {/* Above the fold: render visible on first paint. Fading the hero
+                in from opacity 0 tied mobile LCP to JS hydration (#26). */}
             <div>
-              <Reveal dir="up">
+              <div>
                 <span className="inline-flex items-center gap-2 rounded-full border border-line bg-paper px-3 py-1 text-xs font-medium tracking-wide text-forest-400 uppercase">
                   <Sparkles size={13} /> Undangan digital Indonesia
                 </span>
-              </Reveal>
-              <Reveal dir="up" delay={60}>
+              </div>
+              <div>
                 <h1 className="mt-5 max-w-2xl text-4xl leading-[1.08] text-ink sm:text-6xl">
                   Undangan Digital{" "}
                   <span className="m-shimmer">Berkelas</span> &amp; Bermakna
                 </h1>
-              </Reveal>
-              <Reveal dir="up" delay={120}>
+              </div>
+              <div>
                 <p className="mt-6 max-w-xl text-lg text-ink-soft">
                   Rangkai undangan pernikahan, khitan, aqiqah, dan tahlil yang
                   elegan dalam hitungan menit — lengkap dengan RSVP, buku tamu,
                   galeri, dan hitung mundur. Undangan pertama gratis.
                 </p>
-              </Reveal>
-              <Reveal dir="up" delay={180} className="mt-9 flex flex-wrap gap-3">
+              </div>
+              <div className="mt-9 flex flex-wrap gap-3">
                 <ButtonLink href="/login" size="lg">
                   Buat undangan gratis
                 </ButtonLink>
                 <ButtonLink href="/templates" variant="outline" size="lg">
                   Lihat template
                 </ButtonLink>
-              </Reveal>
-              <Reveal
-                dir="up"
-                delay={240}
-                className="mt-8 flex items-center gap-3 text-sm text-muted"
-              >
+              </div>
+              <div className="mt-8 flex items-center gap-3 text-sm text-muted">
                 <Share2 size={15} className="text-forest" />
                 Bagikan via WhatsApp, salin tautan, atau QR code
-              </Reveal>
+              </div>
             </div>
 
             {/* floating template preview */}
-            <Reveal dir="zoom" className="relative mx-auto w-full max-w-sm">
+            <div className="relative mx-auto w-full max-w-sm">
               <div className="m-float absolute -inset-6 rounded-[2.5rem] bg-gradient-to-br from-forest/10 to-wine/10 blur-2xl" />
               <div className="relative overflow-hidden rounded-[2rem] border-8 border-ink bg-white shadow-2xl">
                 <Image
@@ -126,11 +124,15 @@ export default async function Home() {
                   height={800}
                   className="aspect-[3/4] w-full object-cover"
                   unoptimized
-                  priority
+                  // Not `preload`: on mobile this sits below the fold and the
+                  // LCP is the hero text, so a high-priority preload only
+                  // competed with first paint (#26). Desktop still loads it
+                  // eagerly from the server HTML.
+                  loading="eager"
                 />
               </div>
               <LeafSprig className="m-float-slow absolute -bottom-6 left-1/2 h-8 w-48 -translate-x-1/2 text-gold/60" />
-            </Reveal>
+            </div>
           </div>
         </section>
 
