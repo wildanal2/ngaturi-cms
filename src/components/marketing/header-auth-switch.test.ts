@@ -15,12 +15,17 @@ describe("hasSignedInSession", () => {
     await expect(hasSignedInSession(fetchImpl)).resolves.toBe(true);
     expect(fetchImpl).toHaveBeenCalledWith(
       "/api/auth/get-session",
-      expect.objectContaining({ credentials: "same-origin", cache: "no-store" }),
+      expect.objectContaining({
+        credentials: "same-origin",
+        cache: "no-store",
+      }),
     );
   });
 
   it("treats a null session, an error status or a network failure as signed out", async () => {
-    await expect(hasSignedInSession(vi.fn(async () => json(null)))).resolves.toBe(false);
+    await expect(
+      hasSignedInSession(vi.fn(async () => json(null))),
+    ).resolves.toBe(false);
     await expect(
       hasSignedInSession(vi.fn(async () => json({ error: "x" }, 500))),
     ).resolves.toBe(false);

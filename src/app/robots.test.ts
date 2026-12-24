@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import robots from "./robots";
 
-type Group = { userAgent?: string | string[]; allow?: string | string[]; disallow?: string | string[] };
+type Group = {
+  userAgent?: string | string[];
+  allow?: string | string[];
+  disallow?: string | string[];
+};
 
 const PRIVATE = ["/dashboard", "/builder", "/admin", "/api", "/invitations"];
 
@@ -42,7 +46,12 @@ describe("robots (issue #26)", () => {
 
   it("blocks training-only crawlers entirely", () => {
     vi.stubEnv("BETTER_AUTH_URL", "https://ngaturi.com");
-    for (const agent of ["GPTBot", "ClaudeBot", "meta-externalagent", "CCBot"]) {
+    for (const agent of [
+      "GPTBot",
+      "ClaudeBot",
+      "meta-externalagent",
+      "CCBot",
+    ]) {
       expect(groupFor(agent)).toMatchObject({ disallow: "/" });
       expect(groupFor(agent)?.allow).toBeUndefined();
     }
@@ -69,7 +78,11 @@ describe("robots (issue #26)", () => {
   it("keeps public pages fetchable but adds no AI groups when indexing is disabled", () => {
     vi.stubEnv("SITE_INDEXING_ENABLED", "false");
     const result = robots();
-    expect(result.rules).toEqual({ userAgent: "*", allow: "/", disallow: PRIVATE });
+    expect(result.rules).toEqual({
+      userAgent: "*",
+      allow: "/",
+      disallow: PRIVATE,
+    });
     expect(result.sitemap).toBeUndefined();
   });
 });

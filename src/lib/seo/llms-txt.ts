@@ -1,15 +1,6 @@
 import { PLANS } from "@/lib/payments/plans";
 import type { TemplatePreset } from "@/lib/templates/catalog";
-
-const CATEGORY_LABEL: Record<TemplatePreset["category"], string> = {
-  wedding: "pernikahan",
-  khitan: "khitan",
-  tahlil: "tahlil",
-  aqiqah: "aqiqah",
-  engagement: "lamaran",
-  birthday: "ulang tahun",
-  generic: "acara umum",
-};
+import { TEMPLATE_CATEGORY_LABEL } from "./template";
 
 const rupiah = (n: number) => `Rp ${n.toLocaleString("id-ID")}`;
 
@@ -51,7 +42,7 @@ export function renderLlmsTxt(
     "",
     ...templates.map(
       (t) =>
-        `- [${t.name}](${siteUrl}/templates/${t.id}/preview): ${t.description} (${CATEGORY_LABEL[t.category]})`,
+        `- [${t.name}](${siteUrl}/templates/${t.id}/preview): ${t.description} (${TEMPLATE_CATEGORY_LABEL[t.category]})`,
     ),
     "",
   ];

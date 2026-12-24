@@ -8,6 +8,11 @@ import { hydrateTemplateSections } from "@/lib/templates/hydrate";
 import { InvitationRenderer } from "@/lib/invitation/renderer";
 import { InvitationCover } from "@/components/invitation/cover";
 import type { SectionData } from "@/sections/types";
+import { serializeJsonLd } from "@/lib/security/json-ld";
+import {
+  TEMPLATE_CATEGORY_LABEL,
+  templateBreadcrumbJsonLd,
+} from "@/lib/seo/template";
 
 export async function generateMetadata({
   params,
@@ -17,7 +22,21 @@ export async function generateMetadata({
   await connection();
   const { id } = await params;
   const t = await getActiveTemplate(id);
-  return { title: t ? `Pratinjau ${t.name} — Ngaturi` : "Template" };
+  if (!t) return { title: "Template" };
+  const title = `Template ${t.name}`;
+  return {
+    title,
+    description: `${t.description} Template undangan digital ${TEMPLATE_CATEGORY_LABEL[t.category]} Ngaturi — coba gratis dan ubah teks, foto, serta warnanya.`,
+    alternates: { canonical: `/templates/${t.id}/preview` },
+    openGraph: {
+      title,
+      description: t.description,
+      url: `/templates/${t.id}/preview`,
+      images: [
+        { url: `/templates/${t.id}/card`, width: 600, height: 800, alt: title },
+      ],
+    },
+  };
 }
 
 export default async function TemplatePreviewPage({
@@ -34,6 +53,14 @@ export default async function TemplatePreviewPage({
 
   return (
     <div className="min-h-screen bg-white">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: serializeJsonLd(
+            templateBreadcrumbJsonLd(process.env.BETTER_AUTH_URL!, t),
+          ),
+        }}
+      />
       <div className="sticky top-0 z-50 flex items-center justify-between border-b border-line bg-paper/95 px-4 py-2.5 backdrop-blur">
         <Link
           href="/templates"
@@ -41,7 +68,9 @@ export default async function TemplatePreviewPage({
         >
           ← Semua template
         </Link>
-        <span className="text-sm font-medium">{t.name}</span>
+        <h1 className="font-sans text-sm font-medium tracking-normal">
+          {t.name}
+        </h1>
         <Link
           href={`/templates/${t.id}/use`}
           className="rounded-full bg-forest px-4 py-1.5 text-sm font-medium text-cream hover:bg-forest-600"

@@ -5,7 +5,12 @@ import { MarketingPage, PageHeading } from "@/components/marketing/page-shell";
 import { ButtonLink } from "@/components/ui/button";
 import { getActiveTemplates } from "@/lib/templates/availability";
 
-export const metadata: Metadata = { title: "Template — Ngaturi" };
+export const metadata: Metadata = {
+  title: "Template Undangan Digital",
+  description:
+    "Katalog template undangan digital Ngaturi untuk pernikahan, khitan, aqiqah, dan tahlil. Semua bisa dicoba gratis dan diubah warna, teks, foto, serta urutan bagiannya.",
+  alternates: { canonical: "/templates" },
+};
 
 const TIER_LABEL: Record<string, string> = {
   free: "Gratis",

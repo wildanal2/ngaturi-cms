@@ -55,3 +55,20 @@ describe("WebApplication JSON-LD (issue #26)", () => {
     ]);
   });
 });
+
+describe("template breadcrumb JSON-LD (issue #26)", () => {
+  it("links Beranda > Template > template preview", async () => {
+    const { templateBreadcrumbJsonLd } = await import("./template");
+    const ld = templateBreadcrumbJsonLd("https://ngaturi.com", {
+      id: "navy-elegan",
+      name: "Navy Elegan",
+    });
+    expect(ld.itemListElement.map((i) => [i.position, i.name, i.item])).toEqual(
+      [
+        [1, "Beranda", "https://ngaturi.com/"],
+        [2, "Template", "https://ngaturi.com/templates"],
+        [3, "Navy Elegan", "https://ngaturi.com/templates/navy-elegan/preview"],
+      ],
+    );
+  });
+});

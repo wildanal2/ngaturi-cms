@@ -3,7 +3,12 @@ import { Check } from "lucide-react";
 import { MarketingPage, PageHeading } from "@/components/marketing/page-shell";
 import { ButtonLink } from "@/components/ui/button";
 
-export const metadata: Metadata = { title: "Harga — Ngaturi" };
+export const metadata: Metadata = {
+  title: "Harga Undangan Digital",
+  description:
+    "Harga undangan digital Ngaturi: Gratis untuk undangan pertama, Basic Rp 49.000, dan Premium Rp 99.000 — sekali bayar per undangan, bukan langganan.",
+  alternates: { canonical: "/pricing" },
+};
 
 const PLANS = [
   {
