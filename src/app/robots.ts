@@ -13,24 +13,29 @@ const PRIVATE_PATHS = [
 ];
 
 /**
- * Marketing pages that Gemini (Google-Extended) may use. `/$` is the landing
- * page only: with `Disallow: /` in the same group the longest match wins, so
- * root-level invitation slugs (`/<slug>`) stay excluded without listing them.
+ * Marketing pages that Gemini (Google-Extended) may use. With `Disallow: /`
+ * in the same group the longest match wins, so root-level invitation slugs
+ * (`/<slug>`) stay excluded without listing them. Rules match by prefix, so
+ * every entry is anchored (`$`) or ends in `/`: a bare `/templates` would
+ * also allow a custom slug such as `/templates-rina-dimas`.
  */
 const GEMINI_ALLOWED_PATHS = [
   "/$",
-  "/templates",
-  "/pricing",
-  "/legal",
-  "/llms.txt",
+  "/templates$",
+  "/templates/",
+  "/pricing$",
+  "/legal/",
+  "/llms.txt$",
 ];
 
 /**
- * Crawlers that only collect model-training data. Blocking them does not
- * remove Ngaturi from AI answers: each vendor's search/assistant fetcher
- * (OAI-SearchBot, ChatGPT-User, Claude-SearchBot, Claude-User, PerplexityBot,
- * Applebot, bingbot, Googlebot, ...) is a separate token and falls through to
- * the `*` group.
+ * Training crawlers. Each vendor answers and cites through separate tokens
+ * that are not listed here and so fall through to the `*` group:
+ * OAI-SearchBot / ChatGPT-User, Claude-SearchBot / Claude-User,
+ * PerplexityBot, Applebot, bingbot, Googlebot, meta-webindexer (Meta AI
+ * citations) and Amzn-SearchBot (Alexa). meta-externalagent and Amazonbot
+ * may also feed other product uses per their vendors, but citations in
+ * Meta AI and Alexa come from the search tokens above.
  */
 const AI_TRAINING_BOTS = [
   "GPTBot",
