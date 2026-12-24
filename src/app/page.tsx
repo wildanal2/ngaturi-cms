@@ -20,6 +20,8 @@ import { ShowcaseGrid } from "@/components/marketing/showcase-grid";
 import { Reveal } from "@/components/marketing/reveal";
 import { getRecentInvitations } from "@/lib/invitation/showcase";
 import { getActiveTemplates } from "@/lib/templates/availability";
+import { serializeJsonLd } from "@/lib/security/json-ld";
+import { softwareApplicationJsonLd } from "@/lib/seo/software-application";
 import {
   CornerFloral,
   LeafSprig,
@@ -68,6 +70,14 @@ export default async function Home() {
 
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: serializeJsonLd(
+            softwareApplicationJsonLd(process.env.BETTER_AUTH_URL!),
+          ),
+        }}
+      />
       <SiteHeader />
 
       <main className="flex-1">

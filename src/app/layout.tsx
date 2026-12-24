@@ -147,6 +147,7 @@ export default async function RootLayout({
     url: siteUrl,
     logo: `${siteUrl}/logo/logo-icon.png`,
     description: DESCRIPTION,
+    areaServed: { "@type": "Country", name: "Indonesia" },
   };
   const siteJsonLd = {
     "@context": "https://schema.org",
