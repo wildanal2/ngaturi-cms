@@ -8,20 +8,26 @@ import {
   SLUG_EDIT_BLOCK_MESSAGE,
   type SlugEditBlock,
 } from "@/lib/invitation/entitlement";
+import { invitationPublicUrl } from "@/lib/invitation/subdomain";
 
 export function InvitationLink({
   invitationId,
   slug,
   appUrl,
+  onSubdomain = false,
   editBlock,
 }: {
   invitationId: string;
   slug: string;
   appUrl: string;
+  /** Served at `<slug>.ngaturi.com` (subdomain add-on, #34). */
+  onSubdomain?: boolean;
   /** Alasan tautan tidak bisa diubah; `null` jika boleh diubah. */
   editBlock: SlugEditBlock | null;
 }) {
   const base = appUrl.replace(/\/$/, "");
+  const linkFor = (value: string) =>
+    invitationPublicUrl(value, appUrl, onSubdomain);
   const [current, setCurrent] = useState(slug);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(slug);
@@ -50,13 +56,13 @@ export function InvitationLink({
       {!editing ? (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <code className="max-w-full truncate rounded-lg bg-cream-200 px-3 py-1.5 text-sm">
-            {base}/{current}
+            {linkFor(current)}
           </code>
           <button
             type="button"
             onClick={async () => {
               try {
-                await navigator.clipboard.writeText(`${base}/${current}`);
+                await navigator.clipboard.writeText(linkFor(current));
                 toast.success("Tautan tersalin");
               } catch {}
             }}
@@ -80,7 +86,9 @@ export function InvitationLink({
       ) : (
         <div className="mt-2 space-y-2">
           <div className="flex items-center gap-1 text-sm">
-            <span className="whitespace-nowrap text-muted">{base}/</span>
+            {onSubdomain ? null : (
+              <span className="whitespace-nowrap text-muted">{base}/</span>
+            )}
             <input
               autoFocus
               value={draft}
@@ -88,6 +96,11 @@ export function InvitationLink({
               placeholder="andi-rima"
               className="min-w-0 flex-1 rounded-lg border border-line bg-white px-2.5 py-1.5"
             />
+            {onSubdomain ? (
+              <span className="whitespace-nowrap text-muted">
+                .{new URL(appUrl).host}
+              </span>
+            ) : null}
           </div>
           <p className="text-[11px] text-muted">
             Huruf kecil, angka, dan tanda hubung. 3–40 karakter. Contoh:{" "}
@@ -130,7 +143,7 @@ export function InvitationLink({
 
       {current !== slug ? (
         <p className="mt-2 text-[11px] text-gold">
-          Tautan lama <code>{base}/{slug}</code> tidak berlaku lagi.
+          Tautan lama <code>{linkFor(slug)}</code> tidak berlaku lagi.
         </p>
       ) : null}
     </div>

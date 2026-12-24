@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { after } from "next/server";
 import { headers } from "next/headers";
 import { db } from "@/lib/db";
@@ -19,6 +19,10 @@ import {
   canViewInvitation,
   isInvitationPubliclyActive,
 } from "@/lib/invitation/visibility";
+import {
+  INVITATION_SUBDOMAIN_HEADER,
+  invitationPublicUrl,
+} from "@/lib/invitation/subdomain";
 
 const SITE_URL = process.env.BETTER_AUTH_URL!;
 
@@ -61,7 +65,7 @@ export async function generateMetadata({
     (dateText ? ` pada ${dateText}` : "") +
     (s.venueName ? ` di ${s.venueName}` : "") +
     ". Konfirmasi kehadiran (RSVP) & kirim ucapan di sini.";
-  const url = `${SITE_URL}/${inv.slug}`;
+  const url = invitationPublicUrl(inv.slug, SITE_URL, inv.onSubdomain);
 
   return {
     title,
@@ -116,11 +120,20 @@ export default async function InvitationPage({
   if (!canViewInvitation(inv, viewerUserId, now)) notFound();
   const isPreview = !isPubliclyActive;
 
+  // Reached through <slug>.ngaturi.com (the proxy sets this header only on
+  // that rewrite) without the subdomain add-on: send guests to the path
+  // link instead. Temporary, since the add-on may be bought later (#34).
+  const h = await headers();
+  if (h.get(INVITATION_SUBDOMAIN_HEADER) === slug && !inv.onSubdomain) {
+    const target = new URL(invitationPublicUrl(slug, SITE_URL, false));
+    if (to) target.searchParams.set("to", to);
+    redirect(target.toString());
+  }
+
   const guest = to ? await openGuestByToken(inv.id, to) : null;
   const guestName = guest?.name ?? null;
 
   // track view setelah response
-  const h = await headers();
   const ip = trustedClientIp(h);
   const ua = h.get("user-agent") ?? null;
   after(async () => {

@@ -16,7 +16,8 @@ import {
   NAME_LOCKED_MESSAGE,
   canonicalCategory,
 } from "./guest-list";
-import { hasProFeatures } from "./entitlement";
+import { hasProFeatures, servesOnSubdomain } from "./entitlement";
+import { invitationPublicUrl } from "./subdomain";
 import { insertGuestsLocked, lockInvitation, type Tx } from "./guest-writer";
 import {
   defaultWhatsappTemplate,
@@ -383,7 +384,11 @@ export async function loadDelegateView(
   return {
     title: inv.eventTitle ?? "Undangan",
     coupleNames: whatsappCoupleNames(inv.sections, inv.eventTitle),
-    baseUrl: `${env.BETTER_AUTH_URL}/${inv.slug}`,
+    baseUrl: invitationPublicUrl(
+      inv.slug,
+      env.BETTER_AUTH_URL,
+      servesOnSubdomain(inv),
+    ),
     expiresAt: r.record.expiresAt,
     template,
     canCreate: hasProFeatures(inv),

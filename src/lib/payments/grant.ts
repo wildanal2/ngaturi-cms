@@ -228,6 +228,18 @@ export async function applyPaymentObservation(
           .limit(1);
         entitlementReviewRequired ||= invitation?.isPaid === true;
       }
+      if (
+        previousStatus !== "paid" &&
+        pay.kind === "invitation_subdomain" &&
+        pay.invitationId
+      ) {
+        const [invitation] = await tx
+          .select({ subdomainActivatedAt: invitations.subdomainActivatedAt })
+          .from(invitations)
+          .where(eq(invitations.id, pay.invitationId))
+          .limit(1);
+        entitlementReviewRequired ||= Boolean(invitation?.subdomainActivatedAt);
+      }
 
       const recordedEvidence = recordFullRefundEvidence(
         effectiveRefundMetadata,
@@ -459,6 +471,46 @@ export async function applyPaymentObservation(
         .update(payments)
         .set({ grantUntil: renewed.expiresAt })
         .where(eq(payments.id, pay.id));
+    } else if (pay.kind === "invitation_subdomain") {
+      if (!pay.invitationId) {
+        throw new Error("subdomain_entitlement_target_missing");
+      }
+      const [inv] = await tx
+        .select({ subdomainActivatedAt: invitations.subdomainActivatedAt })
+        .from(invitations)
+        .where(eq(invitations.id, pay.invitationId))
+        .limit(1)
+        .for("update");
+      if (!inv) {
+        throw new Error("subdomain_entitlement_target_missing");
+      }
+      if (inv.subdomainActivatedAt) {
+        // Record both financial successes, but only the first owns the add-on.
+        await tx
+          .update(payments)
+          .set({
+            rawWebhook: {
+              ...auditRecord,
+              processing: {
+                ...auditRecord.processing,
+                reviewRequired: true,
+                category: "duplicate_successful_subdomain",
+              },
+            },
+          })
+          .where(eq(payments.id, pay.id));
+        return {
+          paymentId: pay.id,
+          status: "paid",
+          transitioned: true,
+          fulfilled: false,
+          reviewRequired: true,
+        };
+      }
+      await tx
+        .update(invitations)
+        .set({ subdomainActivatedAt: now, updatedAt: now })
+        .where(eq(invitations.id, pay.invitationId));
     } else if (pay.kind === "business_subscription" && pay.userId) {
       await tx
         .update(userProfiles)

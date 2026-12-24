@@ -1,5 +1,9 @@
 import type { InferSelectModel } from "drizzle-orm";
 import type { invitations } from "@/lib/db/schema";
+import {
+  invitationSubdomainsEnabled,
+  isInvitationSubdomainLabel,
+} from "./subdomain";
 
 export type Invitation = InferSelectModel<typeof invitations>;
 
@@ -120,6 +124,27 @@ export function slugEditBlock(
     return "event_day";
   }
   return null;
+}
+
+/** Add-on subdomain sudah dibeli untuk undangan berbayar ini (#34). */
+export function hasSubdomainAddon(
+  inv: Pick<Invitation, "isPaid" | "subdomainActivatedAt">,
+): boolean {
+  return inv.isPaid && inv.subdomainActivatedAt !== null;
+}
+
+/**
+ * Undangan disajikan di `<slug>.ngaturi.com`: fitur aktif di server, add-on
+ * dimiliki, dan slug sah sebagai nama host. Selain itu tautan tetap
+ * `ngaturi.com/<slug>`.
+ */
+export function servesOnSubdomain(
+  inv: Pick<Invitation, "slug" | "isPaid" | "subdomainActivatedAt">,
+  enabled = invitationSubdomainsEnabled(),
+): boolean {
+  return (
+    enabled && hasSubdomainAddon(inv) && isInvitationSubdomainLabel(inv.slug)
+  );
 }
 
 export function canPublishInvitation(

@@ -1,14 +1,24 @@
 import { customAlphabet } from "nanoid";
+import { RESERVED_SLUGS } from "./reserved-slugs";
+
+export { RESERVED_SLUGS };
 
 const nano = customAlphabet("abcdefghijklmnopqrstuvwxyz0123456789", 6);
 
+/**
+ * ASCII only (a-z, 0-9, "-"): every slug must also be a valid DNS label for
+ * `<slug>.ngaturi.com` (#34). Accents fold to their base letter; other
+ * scripts drop out.
+ */
 export function slugify(input: string): string {
   return input
     .toLowerCase()
     .normalize("NFKD")
-    .replace(/[^\p{L}\p{N}]+/gu, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 40);
+    .replace(/\p{M}+/gu, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+/, "")
+    .slice(0, 40)
+    .replace(/-+$/, "");
 }
 
 /** Slug unik: <base>-<6 char acak>. */
@@ -16,33 +26,6 @@ export function makeSlug(base: string): string {
   const b = slugify(base) || "undangan";
   return `${b}-${nano()}`;
 }
-
-/** Nama tautan yang tidak boleh dipakai (bentrok dengan rute aplikasi). */
-export const RESERVED_SLUGS = new Set([
-  "api",
-  "admin",
-  "builder",
-  "dashboard",
-  "invitations",
-  "login",
-  "logout",
-  "media",
-  "payment",
-  "pricing",
-  "settings",
-  "templates",
-  "legal",
-  "undangan-terbaru",
-  "robots.txt",
-  "sitemap.xml",
-  "favicon.ico",
-  "icon",
-  "apple-icon",
-  "opengraph-image",
-  "_next",
-  "undangan",
-  "ngaturi",
-]);
 
 /**
  * Validasi & normalisasi slug pilihan pengguna. Return `{ slug }` bila

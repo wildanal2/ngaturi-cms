@@ -8,7 +8,9 @@ import {
   invitationStage,
   isEditLocked,
   planLabel,
+  servesOnSubdomain,
 } from "@/lib/invitation/entitlement";
+import { invitationPublicUrl } from "@/lib/invitation/subdomain";
 import { InlineShare } from "./inline-share";
 
 const EVENT_LABEL: Record<string, string> = {
@@ -47,7 +49,7 @@ export function InvitationCard({
 }) {
   const locked = isEditLocked(inv) || inv.isEditLocked;
   const stage = invitationStage(inv);
-  const url = `${appUrl.replace(/\/$/, "")}/${inv.slug}`;
+  const url = invitationPublicUrl(inv.slug, appUrl, servesOnSubdomain(inv));
   const title = inv.eventTitle ?? "Undangan tanpa judul";
 
   // Source availability is independent of active status: legacy invitations

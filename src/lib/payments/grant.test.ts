@@ -66,6 +66,7 @@ function transactionHarness(
     isEditLocked: false,
     editExpiresAt: new Date("2026-09-25T10:00:00Z"),
     paidAt: storedPayment.paidAt,
+    subdomainActivatedAt: null as Date | null,
     ...options.invitation,
   };
   let paymentUpdates = 0;
@@ -267,6 +268,67 @@ describe("applyDokuResult", () => {
     expect(harness.stats()).toMatchObject({
       invitationUpdates: 1,
       profileInserts: 1,
+    });
+  });
+
+  it("activates the subdomain add-on without touching plan or quota", async () => {
+    const storedPayment = payment({
+      kind: "invitation_subdomain",
+      amount: "25000.00",
+      planTier: "premium",
+    });
+    const harness = useTransactionHarness(storedPayment, {
+      invitation: { isPaid: true, plan: "premium", subdomainActivatedAt: null },
+    });
+
+    await expect(
+      applyDokuResult(success(25_000), { source: "webhook" }),
+    ).resolves.toMatchObject({ status: "paid", fulfilled: true });
+    expect(harness.storedInvitation.subdomainActivatedAt).toBeInstanceOf(Date);
+    expect(harness.storedInvitation).toMatchObject({
+      isPaid: true,
+      plan: "premium",
+    });
+    expect(harness.stats()).toMatchObject({
+      invitationUpdates: 1,
+      profileInserts: 0,
+    });
+
+    await expect(
+      applyDokuResult(success(25_000), { source: "status_query" }),
+    ).resolves.toMatchObject({ status: "paid", fulfilled: false });
+    expect(harness.stats().invitationUpdates).toBe(1);
+  });
+
+  it("records a second successful subdomain add-on for review instead of re-granting", async () => {
+    const activatedAt = new Date("2026-12-01T00:00:00Z");
+    const storedPayment = payment({
+      kind: "invitation_subdomain",
+      amount: "25000.00",
+      planTier: "premium",
+    });
+    const harness = useTransactionHarness(storedPayment, {
+      invitation: {
+        isPaid: true,
+        plan: "premium",
+        subdomainActivatedAt: activatedAt,
+      },
+    });
+
+    await expect(
+      applyDokuResult(success(25_000), { source: "webhook" }),
+    ).resolves.toMatchObject({
+      status: "paid",
+      fulfilled: false,
+      reviewRequired: true,
+    });
+    expect(harness.storedInvitation.subdomainActivatedAt).toBe(activatedAt);
+    expect(harness.stats().invitationUpdates).toBe(0);
+    expect(storedPayment.rawWebhook).toMatchObject({
+      processing: {
+        reviewRequired: true,
+        category: "duplicate_successful_subdomain",
+      },
     });
   });
 

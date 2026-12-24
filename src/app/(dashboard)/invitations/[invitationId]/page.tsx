@@ -17,7 +17,15 @@ import { DeleteInvitation } from "@/components/dashboard/delete-invitation";
 import { InvitationLink } from "@/components/dashboard/invitation-link";
 import { DelegateAccess } from "@/components/dashboard/delegate-access";
 import { readDelegateStatus } from "@/lib/invitation/delegation";
-import { slugEditBlock } from "@/lib/invitation/entitlement";
+import {
+  hasSubdomainAddon,
+  servesOnSubdomain,
+  slugEditBlock,
+} from "@/lib/invitation/entitlement";
+import {
+  invitationPublicUrl,
+  invitationSubdomainsEnabled,
+} from "@/lib/invitation/subdomain";
 import { PaymentSandboxNotice } from "@/components/payment-sandbox-notice";
 
 export default async function InvitationDetailPage({
@@ -74,7 +82,8 @@ export default async function InvitationDetailPage({
   const attending = rsvps
     .filter((r) => r.status === "attending")
     .reduce((n, r) => n + r.guestCount, 0);
-  const url = `${env.BETTER_AUTH_URL}/${inv.slug}`;
+  const onSubdomain = servesOnSubdomain(inv);
+  const url = invitationPublicUrl(inv.slug, env.BETTER_AUTH_URL, onSubdomain);
 
   const days = last14Days(
     new Map(viewRows.map((r) => [r.day, r.count])),
@@ -140,8 +149,30 @@ export default async function InvitationDetailPage({
         invitationId={inv.id}
         slug={inv.slug}
         appUrl={env.BETTER_AUTH_URL}
+        onSubdomain={onSubdomain}
         editBlock={slugEditBlock(inv, new Date(nowMs))}
       />
+
+      {inv.isPaid &&
+      invitationSubdomainsEnabled() &&
+      !hasSubdomainAddon(inv) ? (
+        <p className="-mt-5 text-sm text-ink-soft">
+          Ingin alamat sendiri seperti{" "}
+          <b>
+            {invitationPublicUrl(inv.slug, env.BETTER_AUTH_URL, true).replace(
+              /^https?:\/\//,
+              "",
+            )}
+          </b>
+          ?{" "}
+          <Link
+            href={`/invitations/${inv.id}/unlock`}
+            className="font-medium text-forest underline"
+          >
+            Aktifkan add-on subdomain
+          </Link>
+        </p>
+      ) : null}
 
       {inv.status === "published" ? <ShareBox url={url} /> : null}
 
