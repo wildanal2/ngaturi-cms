@@ -42,6 +42,12 @@ const nextConfig: NextConfig = {
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
         ],
       },
+      // Invitation share cards render couple names/photos; meta robots on the
+      // page does not cover image responses.
+      {
+        source: "/:slug/opengraph-image",
+        headers: [{ key: "X-Robots-Tag", value: "noindex, noimageindex" }],
+      },
     ];
   },
 

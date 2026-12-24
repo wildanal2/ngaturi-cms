@@ -45,7 +45,7 @@ vi.mock("@/components/invitation/cover", () => ({
   InvitationCover: () => null,
 }));
 
-import InvitationPage from "./page";
+import InvitationPage, { generateMetadata } from "./page";
 import { runWithInvocationContext } from "@/lib/runtime/context";
 
 function invitation(overrides: Record<string, unknown> = {}) {
@@ -152,24 +152,35 @@ describe("public invitation runtime flow", () => {
     );
   });
 
-  it("serializes hostile invitation names as valid JSON-LD inside one script", async () => {
-    const payload = "</script><script>alert(1)</script><!--";
+  it("keeps personal data out of search and AI indexes", async () => {
     mocks.invitationSummary.mockReturnValue({
       eventLabel: "Pernikahan",
-      names: payload,
-      photo: null,
-      venueName: "<script>venue</script>",
-      venueAddress: "</script>",
+      names: "Alya & Bima",
+      photo: "https://media.example.test/alya.webp",
+      venueName: "Gedung Serbaguna",
+      venueAddress: "Jl. Mawar No. 1",
     });
+    const metadata = await generateMetadata({
+      params: Promise.resolve({ slug: "alya-bima" }),
+    });
+    expect(metadata.robots).toMatchObject({
+      index: false,
+      follow: false,
+      nosnippet: true,
+      noimageindex: true,
+      googleBot: { index: false, follow: false, nosnippet: true },
+    });
+
     const rendered = await InvitationPage({
       params: Promise.resolve({ slug: "alya-bima" }),
       searchParams: Promise.resolve({}),
     });
-    const script = rendered.props.children[0];
-    const json = script.props.dangerouslySetInnerHTML.__html as string;
-    expect(json).not.toContain("<");
-    expect(JSON.parse(json)).toMatchObject({ name: `Pernikahan ${payload}` });
-    expect(script.props.type).toBe("application/ld+json");
+    const children = [rendered.props.children].flat(Infinity) as Array<{
+      props?: { type?: string };
+    }>;
+    expect(
+      children.some((child) => child?.props?.type === "application/ld+json"),
+    ).toBe(false);
   });
 
   it("keeps inactive invitations available only to their owner preview", async () => {

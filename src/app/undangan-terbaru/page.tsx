@@ -12,6 +12,9 @@ export const metadata: Metadata = {
   description:
     "Lihat undangan digital yang baru saja dibuat orang lain dengan Ngaturi — pernikahan, khitan, aqiqah, dan tahlil.",
   alternates: { canonical: "/undangan-terbaru" },
+  // Lists real users' invitations without a showcase opt-in: keep it and the
+  // invitations it links to out of search and AI indexes.
+  robots: { index: false, follow: false },
 };
 
 export default async function UndanganTerbaruPage() {
