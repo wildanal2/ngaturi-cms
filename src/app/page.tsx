@@ -16,9 +16,7 @@ import {
 import { ButtonLink } from "@/components/ui/button";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { SiteFooter } from "@/components/marketing/site-footer";
-import { ShowcaseGrid } from "@/components/marketing/showcase-grid";
 import { Reveal } from "@/components/marketing/reveal";
-import { getRecentInvitations } from "@/lib/invitation/showcase";
 import { getActiveTemplates } from "@/lib/templates/availability";
 import {
   CornerFloral,
@@ -64,7 +62,6 @@ const FAQ = [
 export default async function Home() {
   await connection();
   const activeTemplates = await getActiveTemplates();
-  const recent = await getRecentInvitations(6);
 
   return (
     <>
@@ -251,30 +248,9 @@ export default async function Home() {
           </Reveal>
         </section>
 
-        {/* ================= UNDANGAN TERBARU ================= */}
-        {recent.length >= 1 ? (
-          <section className="border-y border-line/70 bg-cream-200/40">
-            <div className="mx-auto max-w-6xl px-5 py-24">
-              <Reveal dir="up" className="flex flex-wrap items-end justify-between gap-3">
-                <div>
-                  <h2 className="text-3xl sm:text-4xl">Undangan Terbaru</h2>
-                  <p className="mt-2 text-ink-soft">
-                    Baru saja dibuat orang lain dengan Ngaturi.
-                  </p>
-                </div>
-                <Link
-                  href="/undangan-terbaru"
-                  className="text-sm font-medium text-forest hover:underline"
-                >
-                  Lihat semua →
-                </Link>
-              </Reveal>
-              <Reveal dir="up" className="mt-12">
-                <ShowcaseGrid items={recent} />
-              </Reveal>
-            </div>
-          </section>
-        ) : null}
+        {/* Recent-invitations showcase removed: it put real users' names,
+            share cards and links on this indexed page without their
+            opt-in. Bring it back only for invitations that opt in (#26). */}
 
         {/* ================= TESTIMONI ================= */}
         <section className="mx-auto max-w-6xl px-5 py-24">
