@@ -13,16 +13,27 @@ import {
   invitationSummary,
 } from "@/lib/invitation/query";
 import { InvitationCover } from "@/components/invitation/cover";
-import { serializeJsonLd } from "@/lib/security/json-ld";
 import { trustedClientIp } from "@/lib/security/request-metadata";
 import { resolveTemplateComposition } from "@/lib/templates/catalog";
-import { siteIndexingEnabled } from "@/lib/site-indexing";
 import {
   canViewInvitation,
   isInvitationPubliclyActive,
 } from "@/lib/invitation/visibility";
 
 const SITE_URL = process.env.BETTER_AUTH_URL!;
+
+const INVITATION_ROBOTS = {
+  index: false,
+  follow: false,
+  nosnippet: true,
+  noimageindex: true,
+  googleBot: {
+    index: false,
+    follow: false,
+    nosnippet: true,
+    noimageindex: true,
+  },
+} satisfies Metadata["robots"];
 
 export async function generateMetadata({
   params,
@@ -78,11 +89,11 @@ export async function generateMetadata({
       description,
       images: [`/${inv.slug}/opengraph-image`],
     },
-    robots: {
-      index: siteIndexingEnabled(),
-      follow: siteIndexingEnabled(),
-      "max-image-preview": "large",
-    },
+    // Invitations carry personal data (names, dates, venue, photos) that
+    // couples shared with their guests, not with search engines or AI
+    // answers (UU PDP 27/2022: purpose limitation). Keep them crawlable so
+    // the directive is seen, but never indexed, snippeted or image-indexed.
+    robots: INVITATION_ROBOTS,
   };
 }
 
@@ -139,33 +150,9 @@ export default async function InvitationPage({
   const hasCoverSection = inv.sections.some((s) => s.type === "cover");
 
   const s = invitationSummary(inv);
-  const eventJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Event",
-    name: `${s.eventLabel} ${s.names}`,
-    ...(inv.eventDate ? { startDate: inv.eventDate } : {}),
-    eventStatus: "https://schema.org/EventScheduled",
-    eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
-    ...(s.photo ? { image: [s.photo] } : {}),
-    ...(s.venueName
-      ? {
-          location: {
-            "@type": "Place",
-            name: s.venueName,
-            ...(s.venueAddress ? { address: s.venueAddress } : {}),
-          },
-        }
-      : {}),
-    organizer: { "@type": "Organization", name: "Ngaturi", url: SITE_URL },
-    url: `${SITE_URL}/${inv.slug}`,
-  };
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: serializeJsonLd(eventJsonLd) }}
-      />
       {/* crawler-visible heading (behind the cover overlay) */}
       <h1 className="sr-only">
         Undangan {s.eventLabel} {s.names}
