@@ -37,3 +37,9 @@ export const PLANS: Record<PaidPlan, PlanInfo> = {
 
 export const RENEWAL_PRICE = 25_000;
 export const RENEWAL_DAYS = 90;
+
+/**
+ * Add-on (#34): the invitation is also served at `https://<slug>.ngaturi.com`
+ * for as long as it stays active. One-time, per invitation.
+ */
+export const SUBDOMAIN_ADDON_PRICE = 25_000;

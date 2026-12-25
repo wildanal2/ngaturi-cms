@@ -5,7 +5,12 @@ import { db } from "@/lib/db";
 import { guestInvites, invitations } from "@/lib/db/schema";
 import { env } from "@/lib/env";
 import { GuestManager } from "@/components/dashboard/guest-manager";
-import { hasProFeatures, isTrialActive } from "@/lib/invitation/entitlement";
+import {
+  hasProFeatures,
+  isTrialActive,
+  servesOnSubdomain,
+} from "@/lib/invitation/entitlement";
+import { invitationPublicUrl } from "@/lib/invitation/subdomain";
 import { getWhatsappTemplate } from "@/lib/invitation/whatsapp-message-actions";
 import { whatsappCoupleNames } from "@/lib/invitation/whatsapp-message";
 
@@ -36,7 +41,11 @@ export default async function GuestsPage({
 
   const canCreate = hasProFeatures(inv);
   const viaTrial = isTrialActive(inv);
-  const baseUrl = `${env.BETTER_AUTH_URL}/${inv.slug}`;
+  const baseUrl = invitationPublicUrl(
+    inv.slug,
+    env.BETTER_AUTH_URL,
+    servesOnSubdomain(inv),
+  );
   const whatsappTemplate = await getWhatsappTemplate(inv.id);
 
   return (

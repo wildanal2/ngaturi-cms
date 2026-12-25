@@ -11,12 +11,14 @@ import {
   canUploadMedia,
   editExpiresAtFor,
   hasProFeatures,
+  hasSubdomainAddon,
   hasWatermark,
   invitationStage,
   isEditLocked,
   isTrialActive,
   maxInvitationsFor,
   planLabel,
+  servesOnSubdomain,
   slugEditBlock,
 } from "./entitlement";
 
@@ -340,5 +342,30 @@ describe("slugEditBlock (issue #19)", () => {
 
   it("allows a paid invitation without an event date", () => {
     expect(slugEditBlock({ ...paid, eventDate: null })).toBeNull();
+  });
+});
+
+describe("subdomain add-on (#34)", () => {
+  const base = {
+    slug: "saya-kamu",
+    isPaid: true,
+    subdomainActivatedAt: new Date("2026-12-01T00:00:00Z"),
+  };
+
+  it("requires a paid invitation that bought the add-on", () => {
+    expect(hasSubdomainAddon(base)).toBe(true);
+    expect(hasSubdomainAddon({ ...base, subdomainActivatedAt: null })).toBe(
+      false,
+    );
+    expect(hasSubdomainAddon({ ...base, isPaid: false })).toBe(false);
+  });
+
+  it("serves on the subdomain only with the flag on and a hostname-safe slug", () => {
+    expect(servesOnSubdomain(base, true)).toBe(true);
+    expect(servesOnSubdomain(base, false)).toBe(false);
+    expect(servesOnSubdomain({ ...base, slug: "www" }, true)).toBe(false);
+    expect(servesOnSubdomain({ ...base, subdomainActivatedAt: null }, true)).toBe(
+      false,
+    );
   });
 });

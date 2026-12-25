@@ -11,6 +11,9 @@ const schema = z.object({
   NEXT_PUBLIC_APP_URL: z.url().optional(),
   NEXT_PUBLIC_INVITATION_DOMAINS: z.string().min(1).optional(),
   SITE_INDEXING_ENABLED: z.enum(["true", "false"]).default("true"),
+  // `<slug>.<BETTER_AUTH_URL host>` invitation links (#34). Enable only once
+  // wildcard DNS and the Cloudflare Tunnel route for that host are live.
+  INVITATION_SUBDOMAINS_ENABLED: z.enum(["true", "false"]).default("false"),
 
   // Node uses verified TLS directly. Workers use the HYPERDRIVE binding.
   DATABASE_URL: z.string().min(1).optional(),

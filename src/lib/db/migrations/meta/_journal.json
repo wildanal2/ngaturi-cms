@@ -71,6 +71,13 @@
       "when": 1794214934715,
       "tag": "0009_better_auth_issuer_compatibility",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798131199687,
+      "tag": "0010_invitation_subdomain_addon",
+      "breakpoints": true
     }
   ]
 }
