@@ -60,23 +60,34 @@ subdomain tingkat dua dan tidak tercakup Universal SSL.
    FROM invitations
    WHERE slug !~ '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'
       OR slug LIKE 'xn--%'
-      OR slug IN ('www','app','dev','staging','media','media-dev','mail','cdn',
-                  'assets','static','kelola-tamu','billing','register','llms.txt');
+      OR slug IN ('www','app','dev','staging','media','media-dev','legacy-media',
+                  'cdn','assets','static','status','docs','blog','help',
+                  'mail','email','send','bounce','smtp','autodiscover',
+                  'kelola-tamu','billing','register','llms.txt');
    ```
 
-2. **Migrasi DB**: `0010_invitation_subdomain_addon.sql` (hanya menambah nilai
+   Daftar lengkapnya ada di `src/lib/invitation/reserved-slugs.ts`.
+
+2. **Cocokkan zone DNS dengan daftar nama terlarang.** Buka Cloudflare →
+   DNS → Records untuk `ngaturi.com`. Setiap nama yang punya record sendiri,
+   **termasuk yang hanya MX/TXT** (mis. `send` dari verifikasi Resend), tidak
+   ikut wildcard `*`. Bila ada nama yang belum tercantum di
+   `RESERVED_SLUGS`, tambahkan dulu dan deploy sebelum fitur dinyalakan, agar
+   add-on tidak terjual untuk subdomain yang tidak akan pernah terbuka. Ulangi
+   setiap kali menambah record DNS baru.
+3. **Migrasi DB**: `0010_invitation_subdomain_addon.sql` (hanya menambah nilai
    enum dan kolom nullable). Jalankan lewat alur migrasi operator yang biasa.
-3. **DNS**: buat record `*` → tunnel (`<tunnel-id>.cfargotunnel.com`),
+4. **DNS**: buat record `*` → tunnel (`<tunnel-id>.cfargotunnel.com`),
    **Proxied**. Record eksplisit (`dev`, `media-dev`, `www`, apex) tetap menang
    atas wildcard. Universal SSL sudah mencakup `*.ngaturi.com`.
-4. **Tunnel**: tambahkan public hostname `*.ngaturi.com` ke service Next.js
+5. **Tunnel**: tambahkan public hostname `*.ngaturi.com` ke service Next.js
    yang sama dengan `ngaturi.com`. **Jangan** isi "HTTP Host Header" override,
    karena proxy membutuhkan hostname asli.
-5. **Cloudflare WAF/Bot rules**: pastikan rule yang hanya mengizinkan
+6. **Cloudflare WAF/Bot rules**: pastikan rule yang hanya mengizinkan
    `ngaturi.com` juga mencakup `*.ngaturi.com` bila ada.
-6. **Deploy** release yang memuat perubahan ini, lalu set
+7. **Deploy** release yang memuat perubahan ini, lalu set
    `INVITATION_SUBDOMAINS_ENABLED=true` di env runtime dan restart container.
-7. **Verifikasi**:
+8. **Verifikasi**:
    - `curl -sI https://<slug-berbayar-dengan-add-on>.ngaturi.com/` → 200, `x-robots-tag: noindex...`
    - `curl -sI https://<slug-tanpa-add-on>.ngaturi.com/` → 307 ke `ngaturi.com/<slug>`
    - `curl -s https://<slug>.ngaturi.com/robots.txt` → `Disallow: /`

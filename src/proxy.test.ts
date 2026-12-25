@@ -127,6 +127,24 @@ describe("invitation subdomains (#34)", () => {
     }
   });
 
+  it("never redirects off the app host, even for protocol-relative paths", () => {
+    enable();
+    for (const path of [
+      "//evil.example/x",
+      "/\\evil.example/x",
+      "///evil.example/x",
+    ]) {
+      const response = proxy(
+        new NextRequest(`http://0.0.0.0:8080${path}`, {
+          headers: { host: "saya-kamu.localhost:3030" },
+        }),
+      );
+      expect(response.status, path).toBe(308);
+      const location = new URL(response.headers.get("location")!);
+      expect(location.host, path).toBe("localhost:3030");
+    }
+  });
+
   it("leaves the app host, reserved names and deeper subdomains to the regular flow", () => {
     enable();
     for (const url of [

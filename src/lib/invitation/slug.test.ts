@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { makeSlug, slugify, validateCustomSlug } from "./slug";
+import { isInvitationSubdomainLabel } from "./subdomain";
 
 describe("slugify", () => {
   it("lowercases, strips punctuation, collapses separators", () => {
@@ -40,8 +41,35 @@ describe("validateCustomSlug", () => {
     expect(validateCustomSlug("Dashboard")).toHaveProperty("error");
   });
   it("rejects names kept for hostnames and newer routes", () => {
-    for (const name of ["www", "dev", "media-dev", "kelola-tamu", "staging"])
+    for (const name of [
+      "www",
+      "dev",
+      "media-dev",
+      "kelola-tamu",
+      "staging",
+      "send",
+      "legacy-media",
+      "status",
+      "docs",
+      "blog",
+    ])
       expect(validateCustomSlug(name)).toHaveProperty("error");
+  });
+  it("only accepts slugs that are also usable subdomain labels (#34)", () => {
+    for (const raw of [
+      "xn--abc",
+      "XN--abc",
+      "xn\u2014abc",
+      "xn-\u200b-abc",
+      "andi--rima",
+      "José & María",
+      `${"a".repeat(39)}-b`,
+      "a1b",
+    ]) {
+      const result = validateCustomSlug(raw);
+      if ("slug" in result)
+        expect(isInvitationSubdomainLabel(result.slug), raw).toBe(true);
+    }
   });
   it("normalises then validates", () => {
     expect(validateCustomSlug("--Wildan & Firda--")).toEqual({

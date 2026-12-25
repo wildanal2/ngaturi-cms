@@ -35,14 +35,28 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   // brand
   "undangan",
   "ngaturi",
-  // hostnames
+  // hostnames. Any name with its own DNS record (even only MX/TXT) is skipped
+  // by the `*` wildcard, so a subdomain add-on on it would never load. Before
+  // enabling subdomains, every name in the Cloudflare zone must be listed here
+  // (docs/invitation-subdomain.md).
   "www",
   "app",
   "dev",
   "staging",
   "media-dev",
-  "mail",
+  "legacy-media",
   "cdn",
   "assets",
   "static",
+  "status",
+  "docs",
+  "blog",
+  "help",
+  // email (Resend uses `send` for its bounce MX/SPF records)
+  "mail",
+  "email",
+  "send",
+  "bounce",
+  "smtp",
+  "autodiscover",
 ]);

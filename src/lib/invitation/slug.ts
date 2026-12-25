@@ -44,6 +44,12 @@ export function validateCustomSlug(
   if (!/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(slug)) {
     return { error: "Hanya huruf kecil, angka, dan tanda hubung." };
   }
+  // A valid slug must stay a usable subdomain label (#34), otherwise a rename
+  // silently turns off a paid subdomain add-on. slugify already collapses
+  // "--", so this only guards against future changes to it.
+  if (slug.startsWith("xn--")) {
+    return { error: 'Tidak boleh diawali "xn--".' };
+  }
   if (RESERVED_SLUGS.has(slug)) {
     return { error: "Nama tautan itu sudah dipakai sistem, pilih yang lain." };
   }

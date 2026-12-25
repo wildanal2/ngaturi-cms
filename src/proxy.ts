@@ -90,7 +90,12 @@ function routeInvitationSubdomain(request: NextRequest): NextResponse | null {
   }
 
   // Anything else (/pricing, /dashboard, /login, ...) lives on the app host.
-  return NextResponse.redirect(new URL(pathname + search, appOrigin), 308);
+  // Set the path on the app origin instead of resolving `pathname` against
+  // it: a path like `//evil.com` would otherwise replace the host.
+  const target = new URL(appOrigin);
+  target.pathname = pathname;
+  target.search = search;
+  return NextResponse.redirect(target, 308);
 }
 
 export function proxy(request: NextRequest) {
