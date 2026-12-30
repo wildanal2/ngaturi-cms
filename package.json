@@ -67,7 +67,7 @@
     "zustand": "^5.0.15"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^1.70.1",
+    "@cloudflare/vite-plugin": "^1.72.1",
     "@eslint/eslintrc": "^3.3.6",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^24",
@@ -86,7 +86,7 @@
     "typescript": "^5",
     "vite": "^8.3.7",
     "vitest": "^5.1.0",
-    "wrangler": "^4.167.0"
+    "wrangler": "^4.171.0"
   },
   "overrides": {
     "satori": {
@@ -100,8 +100,7 @@
     "esbuild@0.25.12": true,
     "esbuild@0.28.2": true,
     "unrs-resolver@1.12.2": true,
-    "workerd@1.20261117.1": true,
-    "workerd@1.20261123.1": true
+    "workerd@1.20261201.1": true
   },
   "type": "module"
 }
