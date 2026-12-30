@@ -93,7 +93,9 @@ export default async function InvitationDetailPage({
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl">{inv.eventTitle ?? inv.slug}</h1>
+        <h1 className="text-2xl wrap-anywhere">
+          {inv.eventTitle ?? inv.slug}
+        </h1>
         <p className="mt-1 text-sm text-ink-soft">
           {inv.status === "published" ? "Terbit" : "Belum terbit"} ·{" "}
           {inv.viewCount} kunjungan
@@ -237,11 +239,11 @@ export default async function InvitationDetailPage({
               key={m.id}
               className="rounded-xl border border-line bg-paper p-4 text-sm"
             >
-              <div className="flex items-center justify-between">
-                <span className="font-medium">{m.name}</span>
+              <div className="flex items-center justify-between gap-3">
+                <span className="font-medium wrap-anywhere">{m.name}</span>
                 <span className="text-xs text-muted">{m.status}</span>
               </div>
-              <p className="mt-1 text-ink-soft">{m.message}</p>
+              <p className="mt-1 wrap-anywhere text-ink-soft">{m.message}</p>
               {m.status === "pending" || m.status === "spam" ? (
                 <div className="mt-2 flex gap-2">
                   <form action={moderateMessage.bind(null, m.id, "approve")}>

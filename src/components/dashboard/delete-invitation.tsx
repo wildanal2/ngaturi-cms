@@ -38,7 +38,7 @@ export function DeleteInvitation({
   return (
     <div className="rounded-xl border border-wine/30 bg-wine/5 p-4">
       <p className="text-sm font-medium text-wine">Hapus undangan</p>
-      <p className="mt-1 text-xs text-ink-soft">
+      <p className="mt-1 text-xs wrap-anywhere text-ink-soft">
         Undangan “{title}” beserta semua RSVP, ucapan, dan data kunjungan akan
         dihapus permanen. Slot kuota akan kembali kosong. Tindakan ini tidak bisa
         dibatalkan.
