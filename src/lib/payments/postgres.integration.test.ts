@@ -38,6 +38,7 @@ vi.mock("@/lib/auth/helpers", () => ({
 }));
 
 import * as schema from "@/lib/db/schema";
+import { missingSchemaObjects } from "@/lib/db/compatibility";
 import { env } from "@/lib/env";
 import { reservePaymentAttempt } from "./checkout";
 import { applyPaymentObservation } from "./grant";
@@ -194,32 +195,119 @@ function checkoutRequest() {
   });
 }
 
+async function deleteFixture() {
+  await database
+    .delete(schema.payments)
+    .where(eq(schema.payments.userId, fixtureUser));
+  await database
+    .delete(schema.userProfiles)
+    .where(eq(schema.userProfiles.userId, fixtureUser));
+  await database
+    .delete(schema.invitations)
+    .where(eq(schema.invitations.userId, fixtureUser));
+  await database.delete(schema.users).where(eq(schema.users.id, fixtureUser));
+}
+
+afterAll(async () => {
+  await client?.end();
+});
+
+suite("isolated PostgreSQL migration ordering", () => {
+  let migrationCount: number;
+  beforeAll(async () => {
+    database = drizzle(client!, { schema });
+    const folder = "src/lib/db/migrations";
+    const journal = JSON.parse(
+      await readFile(`${folder}/meta/_journal.json`, "utf8"),
+    );
+    const baseline = await mkdtemp(join(tmpdir(), "ngaturi-payment-baseline-"));
+    await mkdir(join(baseline, "meta"));
+    const entries = journal.entries.filter(
+      (entry: { idx: number }) => entry.idx < 8,
+    );
+    await writeFile(
+      join(baseline, "meta/_journal.json"),
+      JSON.stringify({ ...journal, entries }),
+    );
+    for (const entry of entries)
+      await copyFile(
+        `${folder}/${entry.tag}.sql`,
+        join(baseline, `${entry.tag}.sql`),
+      );
+    await migrate(database, { migrationsFolder: baseline });
+    migrationCount = journal.entries.length;
+  }, 30_000);
+  afterAll(deleteFixture);
+
+  it("validates enum deployment ordering and commits additive migration before Sumopod persistence", async () => {
+    // Raw SQL: the current model already names columns this schema lacks.
+    fixtureUser = `payment-test-${randomUUID()}`;
+    await client!`
+        insert into users (id, name, email)
+        values (${fixtureUser}, 'Ordering test', ${`${fixtureUser}@example.invalid`})
+      `;
+    const [invitation] = await client!<{ id: string }[]>`
+        insert into invitations (user_id, slug, is_paid)
+        values (${fixtureUser}, ${`payment-test-${randomUUID()}`}, true)
+        returning id
+      `;
+    invitationId = invitation.id;
+    const historical = await storedPayment({ provider: "doku" });
+    expect(await missingSchemaObjects(database)).toEqual(
+      expect.arrayContaining([
+        "invitations.subdomain_activated_at",
+        "purchase_kind.invitation_subdomain",
+      ]),
+    );
+    await expect(
+      client!`select 'sumopod'::public.payment_provider`,
+    ).rejects.toMatchObject({ code: "22P02" });
+    const migration = await readFile(
+      "src/lib/db/migrations/0008_payment_provider_sumopod.sql",
+      "utf8",
+    );
+    await expect(
+      client!.begin(async (tx) => {
+        await tx.unsafe(migration);
+        await tx`select 'sumopod'::public.payment_provider`;
+      }),
+    ).rejects.toMatchObject({ code: "55P04" });
+    await migrate(database, { migrationsFolder: "src/lib/db/migrations" });
+    expect((await row(historical.id)).provider).toBe("doku");
+    expect((await storedPayment()).provider).toBe("sumopod");
+    expect(await missingSchemaObjects(database)).toEqual([]);
+    // 0010 grants nothing to invitations that already existed.
+    expect(
+      await client!`select is_paid, subdomain_activated_at from invitations where id = ${invitationId}`,
+    ).toEqual([{ is_paid: true, subdomain_activated_at: null }]);
+    const [issuer] = await client!<{ is_nullable: string }[]>`
+        select is_nullable
+        from information_schema.columns
+        where table_schema = 'public'
+          and table_name = 'accounts'
+          and column_name = 'issuer'
+      `;
+    expect(issuer?.is_nullable).toBe("YES");
+    await client!`
+        insert into accounts (id, account_id, provider_id, user_id)
+        values (${`issuer-compatible-${randomUUID()}`}, ${randomUUID()}, 'google', ${fixtureUser})
+      `;
+    await client!.unsafe(migration); // IF NOT EXISTS is repeatable.
+    expect(
+      (
+        await client!`select count(*)::integer as count from drizzle.__drizzle_migrations`
+      )[0].count,
+    ).toBe(migrationCount);
+  });
+});
+
 suite(
   "isolated PostgreSQL payment locking and recovery (provider HTTP is simulated)",
   () => {
     beforeAll(async () => {
       database = drizzle(client!, { schema });
-      const folder = "src/lib/db/migrations";
-      const journal = JSON.parse(
-        await readFile(`${folder}/meta/_journal.json`, "utf8"),
-      );
-      const baseline = await mkdtemp(
-        join(tmpdir(), "ngaturi-payment-baseline-"),
-      );
-      await mkdir(join(baseline, "meta"));
-      const entries = journal.entries.filter(
-        (entry: { idx: number }) => entry.idx < 8,
-      );
-      await writeFile(
-        join(baseline, "meta/_journal.json"),
-        JSON.stringify({ ...journal, entries }),
-      );
-      for (const entry of entries)
-        await copyFile(
-          `${folder}/${entry.tag}.sql`,
-          join(baseline, `${entry.tag}.sql`),
-        );
-      await migrate(database, { migrationsFolder: baseline });
+      // No-op after the ordering suite; keeps this suite runnable on its own.
+      await migrate(database, { migrationsFolder: "src/lib/db/migrations" });
     }, 30_000);
     beforeEach(async () => {
       fixtureUser = `payment-test-${randomUUID()}`;
@@ -256,61 +344,12 @@ suite(
     afterEach(async () => {
       vi.restoreAllMocks();
       vi.unstubAllGlobals();
-      await database
-        .delete(schema.payments)
-        .where(eq(schema.payments.userId, fixtureUser));
-      await database
-        .delete(schema.userProfiles)
-        .where(eq(schema.userProfiles.userId, fixtureUser));
-      await database
-        .delete(schema.invitations)
-        .where(eq(schema.invitations.userId, fixtureUser));
-      await database
-        .delete(schema.users)
-        .where(eq(schema.users.id, fixtureUser));
+      await deleteFixture();
     });
     afterAll(async () => {
       Object.assign(env, originalEnv);
-      await client?.end();
     });
 
-    it("validates enum deployment ordering and commits additive migration before Sumopod persistence", async () => {
-      const historical = await storedPayment({ provider: "doku" });
-      await expect(
-        client!`select 'sumopod'::public.payment_provider`,
-      ).rejects.toMatchObject({ code: "22P02" });
-      const migration = await readFile(
-        "src/lib/db/migrations/0008_payment_provider_sumopod.sql",
-        "utf8",
-      );
-      await expect(
-        client!.begin(async (tx) => {
-          await tx.unsafe(migration);
-          await tx`select 'sumopod'::public.payment_provider`;
-        }),
-      ).rejects.toMatchObject({ code: "55P04" });
-      await migrate(database, { migrationsFolder: "src/lib/db/migrations" });
-      expect((await row(historical.id)).provider).toBe("doku");
-      expect((await storedPayment()).provider).toBe("sumopod");
-      const [issuer] = await client!<{ is_nullable: string }[]>`
-        select is_nullable
-        from information_schema.columns
-        where table_schema = 'public'
-          and table_name = 'accounts'
-          and column_name = 'issuer'
-      `;
-      expect(issuer?.is_nullable).toBe("YES");
-      await client!`
-        insert into accounts (id, account_id, provider_id, user_id)
-        values (${`issuer-compatible-${randomUUID()}`}, ${randomUUID()}, 'google', ${fixtureUser})
-      `;
-      await client!.unsafe(migration); // IF NOT EXISTS is repeatable.
-      expect(
-        (
-          await client!`select count(*)::integer as count from drizzle.__drizzle_migrations`
-        )[0].count,
-      ).toBe(10);
-    });
     it("serializes concurrent DOKU/Sumopod reservation into one unresolved same-kind attempt", async () => {
       const attempts = await Promise.allSettled(
         ["doku", "sumopod"].map((provider) =>

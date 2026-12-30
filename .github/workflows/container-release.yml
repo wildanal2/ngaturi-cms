@@ -34,6 +34,12 @@ jobs:
       - run: npm run lint
       - name: Focused runtime tests
         run: npm test -- src/app/api/health/route.test.ts src/app/api/ready/route.test.ts src/lib/env.test.ts src/lib/storage/index.test.ts src/lib/site-indexing.test.ts src/proxy.test.ts src/app/sitemap.test.ts src/lib/payments src/app/api/payments/create/route.test.ts src/app/api/cron/reconcile-doku-payments/route.test.ts src/lib/cron-auth.test.ts
+      - name: PostgreSQL migration and payment integration tests
+        # Disposable loopback containers only; no repository secrets are used.
+        run: |
+          docker pull --quiet postgres:16-alpine
+          npm run test:migration
+          npm run test:payments:postgres
       - name: Production operations checks
         run: |
           bash scripts/test-production-runtime.sh

@@ -10,6 +10,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:migration": "node --test scripts/migrate-operator.test.mjs",
+    "test:payments:postgres": "node scripts/test-payments-postgres.mjs",
     "format": "prettier --write .",
     "db:check": "drizzle-kit check",
     "db:generate": "drizzle-kit generate",

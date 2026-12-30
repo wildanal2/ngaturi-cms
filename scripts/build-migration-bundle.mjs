@@ -38,9 +38,23 @@ const tables = Object.fromEntries(
     Object.values(t.columns).map((c) => c.name),
   ]),
 );
+const enums = Object.fromEntries(
+  Object.values(snapshot.enums).map((e) => [e.name, e.values]),
+);
+// Columns the model no longer has but no migration drops (e.g. accounts.issuer,
+// see 0009). The database keeps them, so verification must expect them.
+const retainedColumns = JSON.parse(
+  committed("src/lib/db/retained-columns.json"),
+);
+for (const [table, names] of Object.entries(retainedColumns)) {
+  for (const name of names) {
+    if (!tables[table] || tables[table].includes(name))
+      throw new Error(`Stale retained column: ${table}.${name}`);
+  }
+}
 await writeFile(
   join(output, "sql/expected-schema.json"),
-  JSON.stringify({ tables }),
+  JSON.stringify({ tables, enums, retainedColumns }),
 );
 await build({
   entryPoints: ["scripts/migrate-operator.ts"],
@@ -62,6 +76,7 @@ await writeFile(
         encoding: "utf8",
       }).trim(),
       schemaSnapshot: snapshotName,
+      retainedColumns,
       migrations: hashes,
     },
     null,

@@ -25,6 +25,10 @@ NODE_EXTRA_CA_CERTS=/run/ngaturi/tls/db-server.crt
 Keep `sslmode` out of the URL or leave it as `require`; explicit driver options
 override it and verification stays on.
 
+The migration operator (`compose.migrate.yml`) honours the same two variables and
+mounts the same certificate directory; see the
+[0010 runbook](database-migration-0010-runbook.md).
+
 ## Installing the certificate on the production VM
 
 `ops/production/compose.yml` mounts `${NGATURI_DB_TLS_DIR:-/etc/ngaturi/tls}`
