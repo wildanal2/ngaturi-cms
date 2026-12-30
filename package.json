@@ -10,6 +10,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:scripts": "node --test scripts/run-package-bin.test.mjs",
     "test:migration": "node --test scripts/migrate-operator.test.mjs",
     "test:payments:postgres": "node scripts/test-payments-postgres.mjs",
     "format": "prettier --write .",

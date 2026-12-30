@@ -57,12 +57,9 @@ function createAuth() {
     session: {
       expiresIn: 60 * 60 * 24 * 60, // 60 hari
       updateAge: 60 * 60 * 24, // rolling: tiap kunjungan >1 hari, sesi diperpanjang lagi
-      // cache sesi di cookie bertanda tangan → sebagian besar request tidak
-      // perlu menyentuh Redis, jadi sesi tidak "hilang" saat Redis lambat
-      cookieCache: {
-        enabled: true,
-        maxAge: 5 * 60,
-      },
+      // Redis satu-satunya sumber sesi. Cache cookie membuat salinan cookie
+      // tetap berlaku sampai 5 menit setelah logout.
+      cookieCache: { enabled: false },
     },
 
     rateLimit: {

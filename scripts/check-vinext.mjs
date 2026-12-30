@@ -1,7 +1,7 @@
 import { rename } from "node:fs/promises";
-import { spawn } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { runPackageBin } from "./run-package-bin.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ignoredInput = join(root, ".agent-input");
@@ -18,16 +18,7 @@ try {
     }
   }
 
-  const exitCode = await new Promise((resolve, reject) => {
-    const executable = join(root, "node_modules", ".bin", "vinext");
-    const child = spawn(executable, ["check"], {
-      cwd: root,
-      stdio: "inherit",
-    });
-    child.once("error", reject);
-    child.once("exit", (code) => resolve(code ?? 1));
-  });
-  process.exitCode = exitCode;
+  process.exitCode = await runPackageBin(root, "vinext", ["check"]);
 } finally {
   if (parked) await rename(parkedInput, ignoredInput);
 }

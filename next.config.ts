@@ -12,9 +12,12 @@ const nextConfig: NextConfig = {
   output: "standalone",
   ...(allowedDevOrigins.length > 0 && { allowedDevOrigins }),
 
-  // Legacy links and persisted asset URLs share the single canonical template.
   redirects() {
     return [
+      // Merged into /invitations. Redirecting here, before any HTML streams,
+      // avoids a second in-browser navigation that cancels pending requests.
+      { source: "/dashboard", destination: "/invitations", permanent: false },
+      // Legacy links and persisted asset URLs share the canonical template.
       {
         source: "/templates/enchanted-garden/:path*",
         destination: "/templates/sekar-jawa-3d/:path*",

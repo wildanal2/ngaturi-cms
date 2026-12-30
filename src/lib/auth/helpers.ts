@@ -18,7 +18,7 @@ export const getSession = cache(
     });
     if (!session) return null;
 
-    // Better Auth may serve a short-lived signed cookie cache. Re-read the
+    // The stored session holds a snapshot of the user from sign-in. Re-read the
     // account state so suspension, soft deletion, or a deleted row takes effect
     // immediately for every authoritative server operation.
     const [account] = await getDb()
