@@ -13,5 +13,11 @@ services:
       MIGRATION_TARGET_SHA256: ${MIGRATION_TARGET_SHA256:-}
     volumes:
       - ./:/migration:ro
+      # Same optional private database CA as ops/production/compose.yml. Neon
+      # needs no file here; Docker then creates an empty directory.
+      - type: bind
+        source: ${NGATURI_DB_TLS_DIR:-/etc/ngaturi/tls}
+        target: /run/ngaturi/tls
+        read_only: true
     entrypoint: ["node", "/migration/migrate.mjs"]
     command: []
