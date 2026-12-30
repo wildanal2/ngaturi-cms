@@ -89,6 +89,15 @@ describe("Better Auth runtime initialization", () => {
     });
   });
 
+  it("reads every session from Redis so sign-out revokes it immediately", async () => {
+    vi.resetModules();
+    const { auth } = await import("./config");
+    expect(auth.api).toBeTruthy();
+    expect(
+      mocks.betterAuth.mock.calls[0]?.[0].session.cookieCache.enabled,
+    ).toBe(false);
+  });
+
   it("secures cookies and enables Redis rate limiting on the HTTPS DEV origin", async () => {
     vi.resetModules();
     vi.doMock("@/lib/env", async (importOriginal) => {
