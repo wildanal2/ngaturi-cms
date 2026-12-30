@@ -44,6 +44,8 @@ jobs:
         run: |
           bash scripts/test-production-runtime.sh
           node --test scripts/production-scheduler.test.mjs scripts/container-release.test.mjs
+          npm run test:scripts
+          npm run check:vinext
           git diff --check
 
   image-validation:
