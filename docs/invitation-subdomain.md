@@ -76,7 +76,8 @@ subdomain tingkat dua dan tidak tercakup Universal SSL.
    add-on tidak terjual untuk subdomain yang tidak akan pernah terbuka. Ulangi
    setiap kali menambah record DNS baru.
 3. **Migrasi DB**: `0010_invitation_subdomain_addon.sql` (hanya menambah nilai
-   enum dan kolom nullable). Jalankan lewat alur migrasi operator yang biasa.
+   enum dan kolom nullable). Wajib **sebelum** deploy; ikuti
+   [runbook 0010](database-migration-0010-runbook.md).
 4. **DNS**: buat record `*` → tunnel (`<tunnel-id>.cfargotunnel.com`),
    **Proxied**. Record eksplisit (`dev`, `media-dev`, `www`, apex) tetap menang
    atas wildcard. Universal SSL sudah mencakup `*.ngaturi.com`.

@@ -1,4 +1,6 @@
-# Panduan Migrasi Lanjutan Neon (v1.1.2 → Versi Berikutnya)
+# Panduan Migrasi Lanjutan PostgreSQL (v1.1.2 → Versi Berikutnya)
+
+> Operator menerima Neon (direct endpoint) maupun PostgreSQL lain dengan TLS terverifikasi, termasuk `db.ngaturi.com`. Untuk migrasi 0010 dan target Tencent, ikuti [runbook 0010](database-migration-0010-runbook.md). Contoh di bawah memakai Neon.
 
 > **ELI10:** Database lama sudah punya kamar dan isinya. Migrasi lanjutan seperti **menambah kamar baru tanpa membongkar kamar yang sedang dipakai**. Aplikasi lama mungkin masih berjalan saat schema baru dibuat; karena itu perubahan database harus dirancang agar kedua versi aman selama perpindahan.
 
@@ -63,7 +65,7 @@ Pastikan `sourceCommit`, daftar nama/hash SQL, dan snapshot sesuai release yang 
 
 ## 5. Siapkan koneksi yang benar dan image resmi
 
-Migration operator membutuhkan **Neon Direct endpoint**, bukan pooled endpoint. Jika `/etc/ngaturi/migration-v1.1.2.env` masih mengarah ke Neon target yang benar, Anda boleh memakainya **setelah verifikasi project/branch/database**. Lebih baik gunakan nama file khusus versi atau prosedur pengelolaan secrets yang disetujui organisasi untuk menghindari salah target; file harus hanya bisa dibaca root (`0600`) dan jangan disimpan di repository.
+Migration operator membutuhkan **koneksi langsung**, bukan pooled endpoint (di Neon: Direct endpoint). PostgreSQL dengan sertifikat privat juga membutuhkan `DATABASE_TLS_SERVERNAME` dan `NODE_EXTRA_CA_CERTS`; lihat [database-tls.md](database-tls.md). Jika `/etc/ngaturi/migration-v1.1.2.env` masih mengarah ke Neon target yang benar, Anda boleh memakainya **setelah verifikasi project/branch/database**. Lebih baik gunakan nama file khusus versi atau prosedur pengelolaan secrets yang disetujui organisasi untuk menghindari salah target; file harus hanya bisa dibaca root (`0600`) dan jangan disimpan di repository.
 
 ```bash
 MIG_ENV=/etc/ngaturi/migration-v1.1.2.env
@@ -119,7 +121,7 @@ sudo env NGATURI_IMAGE="$IMAGE" \
   -p ngaturi-migration run --rm migrate --apply
 ```
 
-**Jangan gunakan `--require-empty` di sini.** Migration operator akan memeriksa riwayat SQL yang sudah diterapkan lalu menjalankan **yang belum ada**; setelah itu ia membandingkan hasil tabel/kolom dengan schema committed. Jika gagal di tengah jalan, perubahan SQL tertentu mungkin sudah permanen. **Jangan langsung ulang apply** tanpa audit journal, struktur DB dan penyebab kegagalan.
+**Jangan gunakan `--require-empty` di sini.** Migration operator akan memeriksa riwayat SQL yang sudah diterapkan lalu menjalankan **yang belum ada**; setelah itu ia membandingkan hasil tabel/kolom dengan schema committed. SQL, journal, dan verifikasi berada dalam satu transaksi, jadi kegagalan sebelum commit di-rollback seluruhnya. **Jangan langsung ulang apply**: jalankan inspeksi dan pahami penyebabnya dulu. (Operator sampai v1.2.2 memverifikasi setelah commit; `FAIL` darinya bisa berarti SQL sudah permanen.)
 
 ## 8. Inspeksi ulang dan deployment aplikasi
 

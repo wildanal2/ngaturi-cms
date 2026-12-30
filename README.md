@@ -23,7 +23,8 @@ Panduan ringkas dengan langkah-langkah dan contoh perintah yang aman:
 
 - [Deployment release, auto-fetch artifact, verifikasi, dan rollback](docs/production-deployment.md)
 - [Migrasi awal Neon pada database kosong](docs/database-initial-migration.md)
-- [Migrasi lanjutan Neon untuk release berikutnya](docs/database-incremental-migration.md)
+- [Migrasi lanjutan untuk release berikutnya](docs/database-incremental-migration.md)
+- [Runbook migrasi 0010 (Tencent/Neon)](docs/database-migration-0010-runbook.md)
 
 **Catatan:** release aplikasi dan migrasi schema database adalah operasi terpisah.
 `rollback.sh` tidak membatalkan migrasi atau mengganti `DATABASE_URL`.
