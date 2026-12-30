@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { after } from "next/server";
 import { headers } from "next/headers";
 import { db } from "@/lib/db";
@@ -13,16 +13,31 @@ import {
   invitationSummary,
 } from "@/lib/invitation/query";
 import { InvitationCover } from "@/components/invitation/cover";
-import { serializeJsonLd } from "@/lib/security/json-ld";
 import { trustedClientIp } from "@/lib/security/request-metadata";
 import { resolveTemplateComposition } from "@/lib/templates/catalog";
-import { siteIndexingEnabled } from "@/lib/site-indexing";
 import {
   canViewInvitation,
   isInvitationPubliclyActive,
 } from "@/lib/invitation/visibility";
+import {
+  INVITATION_SUBDOMAIN_HEADER,
+  invitationPublicUrl,
+} from "@/lib/invitation/subdomain";
 
 const SITE_URL = process.env.BETTER_AUTH_URL!;
+
+const INVITATION_ROBOTS = {
+  index: false,
+  follow: false,
+  nosnippet: true,
+  noimageindex: true,
+  googleBot: {
+    index: false,
+    follow: false,
+    nosnippet: true,
+    noimageindex: true,
+  },
+} satisfies Metadata["robots"];
 
 export async function generateMetadata({
   params,
@@ -50,7 +65,7 @@ export async function generateMetadata({
     (dateText ? ` pada ${dateText}` : "") +
     (s.venueName ? ` di ${s.venueName}` : "") +
     ". Konfirmasi kehadiran (RSVP) & kirim ucapan di sini.";
-  const url = `${SITE_URL}/${inv.slug}`;
+  const url = invitationPublicUrl(inv.slug, SITE_URL, inv.onSubdomain);
 
   return {
     title,
@@ -78,11 +93,11 @@ export async function generateMetadata({
       description,
       images: [`/${inv.slug}/opengraph-image`],
     },
-    robots: {
-      index: siteIndexingEnabled(),
-      follow: siteIndexingEnabled(),
-      "max-image-preview": "large",
-    },
+    // Invitations carry personal data (names, dates, venue, photos) that
+    // couples shared with their guests, not with search engines or AI
+    // answers (UU PDP 27/2022: purpose limitation). Keep them crawlable so
+    // the directive is seen, but never indexed, snippeted or image-indexed.
+    robots: INVITATION_ROBOTS,
   };
 }
 
@@ -105,11 +120,20 @@ export default async function InvitationPage({
   if (!canViewInvitation(inv, viewerUserId, now)) notFound();
   const isPreview = !isPubliclyActive;
 
+  // Reached through <slug>.ngaturi.com (the proxy sets this header only on
+  // that rewrite) without the subdomain add-on: send guests to the path
+  // link instead. Temporary, since the add-on may be bought later (#34).
+  const h = await headers();
+  if (h.get(INVITATION_SUBDOMAIN_HEADER) === slug && !inv.onSubdomain) {
+    const target = new URL(invitationPublicUrl(slug, SITE_URL, false));
+    if (to) target.searchParams.set("to", to);
+    redirect(target.toString());
+  }
+
   const guest = to ? await openGuestByToken(inv.id, to) : null;
   const guestName = guest?.name ?? null;
 
   // track view setelah response
-  const h = await headers();
   const ip = trustedClientIp(h);
   const ua = h.get("user-agent") ?? null;
   after(async () => {
@@ -139,33 +163,9 @@ export default async function InvitationPage({
   const hasCoverSection = inv.sections.some((s) => s.type === "cover");
 
   const s = invitationSummary(inv);
-  const eventJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Event",
-    name: `${s.eventLabel} ${s.names}`,
-    ...(inv.eventDate ? { startDate: inv.eventDate } : {}),
-    eventStatus: "https://schema.org/EventScheduled",
-    eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
-    ...(s.photo ? { image: [s.photo] } : {}),
-    ...(s.venueName
-      ? {
-          location: {
-            "@type": "Place",
-            name: s.venueName,
-            ...(s.venueAddress ? { address: s.venueAddress } : {}),
-          },
-        }
-      : {}),
-    organizer: { "@type": "Organization", name: "Ngaturi", url: SITE_URL },
-    url: `${SITE_URL}/${inv.slug}`,
-  };
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: serializeJsonLd(eventJsonLd) }}
-      />
       {/* crawler-visible heading (behind the cover overlay) */}
       <h1 className="sr-only">
         Undangan {s.eventLabel} {s.names}

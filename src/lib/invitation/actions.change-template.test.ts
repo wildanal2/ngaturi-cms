@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   invitations,
   payments,
@@ -655,7 +655,7 @@ describe("edit-expiry mutation enforcement", () => {
       updateInvitationSlug(invitation.id, "slug-baru"),
     ).resolves.toEqual({
       ok: false,
-      error: "Masa edit gratis sudah berakhir.",
+      error: "Ubah nama tautan hanya tersedia untuk paket berbayar.",
     });
     expect(mocks.update).not.toHaveBeenCalled();
   });
@@ -697,6 +697,79 @@ describe("edit-expiry mutation enforcement", () => {
     expect(updateTargets).not.toContain(userProfiles);
     expect(deleteTargets).toEqual([invitations]);
     expect(mocks.redirect).toHaveBeenCalledWith("/invitations");
+  });
+});
+
+describe("updateInvitationSlug plan and event-day lock (issue #19)", () => {
+  const eventDate = new Date("2027-02-14T08:00:00+07:00");
+  const paid = { ...invitation, plan: "basic" as const, eventDate };
+  const activeTrial = {
+    ...invitation,
+    plan: "free_trial" as const,
+    isPaid: false,
+    editExpiresAt: new Date("2027-12-31T00:00:00.000Z"),
+    eventDate,
+  };
+
+  function mockSlugLookup(owned: Record<string, unknown>) {
+    const noMatch = {
+      from: vi.fn(() => ({
+        where: vi.fn(() => ({ limit: vi.fn(async () => []) })),
+      })),
+    };
+    // Rejected calls never reach the second lookup; drop any leftover queue.
+    mocks.select.mockReset();
+    mocks.select
+      .mockReturnValueOnce(selectBuilder(owned))
+      .mockReturnValueOnce(noMatch);
+    const set = vi.fn(() => ({ where: vi.fn(async () => undefined) }));
+    mocks.update.mockReturnValue({ set });
+    return set;
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("rejects a free invitation during an active trial", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2027-01-01T00:00:00.000Z"));
+    mockSlugLookup(activeTrial);
+
+    await expect(
+      updateInvitationSlug(invitation.id, "slug-baru"),
+    ).resolves.toEqual({
+      ok: false,
+      error: "Ubah nama tautan hanya tersedia untuk paket berbayar.",
+    });
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it("updates a paid invitation before the event day", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2027-02-13T23:59:00+07:00"));
+    const set = mockSlugLookup(paid);
+
+    await expect(
+      updateInvitationSlug(invitation.id, "slug-baru"),
+    ).resolves.toEqual({ ok: true, slug: "slug-baru" });
+    expect(set).toHaveBeenCalledWith(
+      expect.objectContaining({ slug: "slug-baru" }),
+    );
+  });
+
+  it("rejects a paid invitation from 00:00 WIB on the event day", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2027-02-14T00:00:00+07:00"));
+    mockSlugLookup(paid);
+
+    await expect(
+      updateInvitationSlug(invitation.id, "slug-baru"),
+    ).resolves.toEqual({
+      ok: false,
+      error: "Nama tautan tidak bisa diubah lagi mulai hari acara.",
+    });
+    expect(mocks.update).not.toHaveBeenCalled();
   });
 });
 

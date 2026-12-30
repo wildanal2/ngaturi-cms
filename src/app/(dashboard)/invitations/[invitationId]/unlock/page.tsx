@@ -8,6 +8,13 @@ import { isRenewalEligible } from "@/lib/payments/renewal-policy";
 import { UnlockOptions } from "@/components/dashboard/unlock-options";
 import { RenewalOption } from "@/components/dashboard/renewal-option";
 import { PaymentSandboxNotice } from "@/components/payment-sandbox-notice";
+import { SubdomainAddonOption } from "@/components/dashboard/subdomain-addon-option";
+import { hasSubdomainAddon } from "@/lib/invitation/entitlement";
+import {
+  invitationSubdomainsEnabled,
+  isInvitationSubdomainLabel,
+} from "@/lib/invitation/subdomain";
+import { env } from "@/lib/env";
 
 export default async function UnlockPage({
   params,
@@ -59,6 +66,18 @@ export default async function UnlockPage({
           providerLabel={availability.label}
         />
       )}
+
+      {inv.isPaid && invitationSubdomainsEnabled() ? (
+        <SubdomainAddonOption
+          invitationId={inv.id}
+          slug={inv.slug}
+          appUrl={env.BETTER_AUTH_URL}
+          active={hasSubdomainAddon(inv)}
+          slugUsable={isInvitationSubdomainLabel(inv.slug)}
+          configured={availability.configured}
+          providerLabel={availability.label}
+        />
+      ) : null}
     </div>
   );
 }

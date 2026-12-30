@@ -2,7 +2,12 @@ import { SiteHeader } from "@/components/marketing/site-header";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = { title: "Ketentuan Layanan — Ngaturi" };
+export const metadata: Metadata = {
+  title: "Ketentuan Layanan",
+  description:
+    "Syarat dan ketentuan penggunaan layanan undangan digital Ngaturi, termasuk paket, pembayaran, dan masa tayang undangan.",
+  alternates: { canonical: "/legal/terms" },
+};
 
 export default function TermsPage() {
   return (

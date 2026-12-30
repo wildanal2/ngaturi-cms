@@ -52,7 +52,11 @@ function request(body: object) {
     body: JSON.stringify(body),
   });
 }
-function checkoutTransaction(isPaid = false, pending: object[] = []) {
+function checkoutTransaction(
+  isPaid = false,
+  pending: object[] = [],
+  invitation: object = {},
+) {
   const insertValues = vi.fn(() => ({
     returning: async () => [{ id: "payment-1" }],
   }));
@@ -61,7 +65,13 @@ function checkoutTransaction(isPaid = false, pending: object[] = []) {
       .fn()
       .mockReturnValueOnce(
         lockedRows([
-          { id: "invitation-1", userId: "user-1", isPaid, plan: "premium" },
+          {
+            id: "invitation-1",
+            userId: "user-1",
+            isPaid,
+            plan: "premium",
+            ...invitation,
+          },
         ]),
       )
       .mockReturnValueOnce(rows(pending)),
@@ -388,6 +398,68 @@ describe("POST /api/payments/create", () => {
         grantUntil: null,
       }),
     );
+  });
+  describe("subdomain add-on (#34)", () => {
+    const addon = {
+      invitationId: "invitation-1",
+      kind: "invitation_subdomain",
+    };
+    const enabled = () => vi.stubEnv("INVITATION_SUBDOMAINS_ENABLED", "true");
+    afterEach(() => vi.unstubAllEnvs());
+
+    it("is unavailable while the feature flag is off", async () => {
+      const response = await POST(request(addon));
+      expect(response.status).toBe(400);
+      expect(mocks.transaction).not.toHaveBeenCalled();
+      expect(mocks.createPayment).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["an unpaid invitation", false, { slug: "saya-kamu" }, 400],
+      [
+        "an invitation that already has it",
+        true,
+        { slug: "saya-kamu", subdomainActivatedAt: new Date() },
+        409,
+      ],
+      ["a slug that cannot be a hostname", true, { slug: "www" }, 400],
+    ])("rejects %s", async (_label, isPaid, invitation, status) => {
+      enabled();
+      const tx = checkoutTransaction(isPaid, [], {
+        subdomainActivatedAt: null,
+        ...invitation,
+      });
+      mocks.transaction.mockImplementation(async (callback) => callback(tx));
+      expect((await POST(request(addon))).status).toBe(status);
+      expect(tx.insertValues).not.toHaveBeenCalled();
+      expect(mocks.createPayment).not.toHaveBeenCalled();
+    });
+
+    it("prices the add-on server-side and keeps the invitation tier", async () => {
+      enabled();
+      const tx = checkoutTransaction(true, [], {
+        slug: "saya-kamu",
+        subdomainActivatedAt: null,
+      });
+      mocks.transaction.mockImplementation(async (callback) => callback(tx));
+      expect(
+        (await POST(request({ ...addon, plan: "basic", amount: 1 }))).status,
+      ).toBe(200);
+      expect(tx.insertValues).toHaveBeenCalledWith(
+        expect.objectContaining({
+          amount: "25000",
+          planTier: "premium",
+          kind: "invitation_subdomain",
+          providerOrderId: expect.stringMatching(/^NGSUB-[0-9a-f]{20}$/),
+        }),
+      );
+      expect(mocks.createPayment).toHaveBeenCalledWith(
+        expect.objectContaining({
+          amount: "25000",
+          itemName: "Add-on subdomain undangan",
+        }),
+      );
+    });
   });
   it.each([new Date(), new Date("2020-01-01")])(
     "never expires pending attempts by age (%s)",

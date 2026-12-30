@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   headers: vi.fn(),
   insertValues: vi.fn(),
   notFound: vi.fn(),
+  redirect: vi.fn(),
   updateWhere: vi.fn(),
 }));
 
@@ -20,7 +21,10 @@ vi.mock("next/server", () => ({
   },
 }));
 vi.mock("next/headers", () => ({ headers: mocks.headers }));
-vi.mock("next/navigation", () => ({ notFound: mocks.notFound }));
+vi.mock("next/navigation", () => ({
+  notFound: mocks.notFound,
+  redirect: mocks.redirect,
+}));
 vi.mock("@/lib/auth/helpers", () => ({ getSession: mocks.getSession }));
 vi.mock("@/lib/invitation/query", () => ({
   getPublicInvitation: mocks.getPublicInvitation,
@@ -45,7 +49,7 @@ vi.mock("@/components/invitation/cover", () => ({
   InvitationCover: () => null,
 }));
 
-import InvitationPage from "./page";
+import InvitationPage, { generateMetadata } from "./page";
 import { runWithInvocationContext } from "@/lib/runtime/context";
 
 function invitation(overrides: Record<string, unknown> = {}) {
@@ -60,6 +64,7 @@ function invitation(overrides: Record<string, unknown> = {}) {
     eventDate: null,
     expiresAt: "2099-01-01T00:00:00.000Z",
     hasWatermark: false,
+    onSubdomain: false,
     sections: [],
     global: {},
     ...overrides,
@@ -90,6 +95,72 @@ beforeEach(() => {
   mocks.updateWhere.mockResolvedValue(undefined);
   mocks.notFound.mockImplementation(() => {
     throw new Error("not-found");
+  });
+  mocks.redirect.mockImplementation((url: string) => {
+    throw new Error(`redirect:${url}`);
+  });
+});
+
+describe("invitation subdomain (#34)", () => {
+  const viaSubdomain = (slug = "alya-bima") =>
+    mocks.headers.mockResolvedValue(
+      new Headers({ "x-ngaturi-invitation-subdomain": slug }),
+    );
+  const render = (to?: string) =>
+    InvitationPage({
+      params: Promise.resolve({ slug: "alya-bima" }),
+      searchParams: Promise.resolve(to ? { to } : {}),
+    });
+
+  it("sends subdomain visitors without the add-on to the path link, keeping ?to", async () => {
+    viaSubdomain();
+    await expect(render("guest-token")).rejects.toThrow(
+      "redirect:http://localhost:3030/alya-bima?to=guest-token",
+    );
+    // before the guest link is marked opened or a view is recorded
+    expect(mocks.openGuestByToken).not.toHaveBeenCalled();
+    expect(mocks.after).not.toHaveBeenCalled();
+  });
+
+  it("renders on the subdomain when the add-on is active", async () => {
+    viaSubdomain();
+    mocks.getPublicInvitation.mockResolvedValue(
+      invitation({ onSubdomain: true }),
+    );
+    await expect(render()).resolves.toBeTruthy();
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
+  it("keeps the path link working with or without the add-on", async () => {
+    for (const onSubdomain of [false, true]) {
+      mocks.getPublicInvitation.mockResolvedValue(invitation({ onSubdomain }));
+      await expect(render()).resolves.toBeTruthy();
+    }
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
+  it("keeps the existing not-found guard for unknown and inactive invitations", async () => {
+    viaSubdomain();
+    mocks.getPublicInvitation.mockResolvedValue(null);
+    await expect(render()).rejects.toThrow("not-found");
+    mocks.getPublicInvitation.mockResolvedValue(
+      invitation({ status: "draft" }),
+    );
+    await expect(render()).rejects.toThrow("not-found");
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
+  it("points canonical and og:url at the subdomain once it is active", async () => {
+    mocks.getPublicInvitation.mockResolvedValue(
+      invitation({ onSubdomain: true }),
+    );
+    const metadata = await generateMetadata({
+      params: Promise.resolve({ slug: "alya-bima" }),
+    });
+    expect(metadata.alternates?.canonical).toBe(
+      "http://alya-bima.localhost:3030",
+    );
+    expect(metadata.openGraph?.url).toBe("http://alya-bima.localhost:3030");
   });
 });
 
@@ -152,24 +223,35 @@ describe("public invitation runtime flow", () => {
     );
   });
 
-  it("serializes hostile invitation names as valid JSON-LD inside one script", async () => {
-    const payload = "</script><script>alert(1)</script><!--";
+  it("keeps personal data out of search and AI indexes", async () => {
     mocks.invitationSummary.mockReturnValue({
       eventLabel: "Pernikahan",
-      names: payload,
-      photo: null,
-      venueName: "<script>venue</script>",
-      venueAddress: "</script>",
+      names: "Alya & Bima",
+      photo: "https://media.example.test/alya.webp",
+      venueName: "Gedung Serbaguna",
+      venueAddress: "Jl. Mawar No. 1",
     });
+    const metadata = await generateMetadata({
+      params: Promise.resolve({ slug: "alya-bima" }),
+    });
+    expect(metadata.robots).toMatchObject({
+      index: false,
+      follow: false,
+      nosnippet: true,
+      noimageindex: true,
+      googleBot: { index: false, follow: false, nosnippet: true },
+    });
+
     const rendered = await InvitationPage({
       params: Promise.resolve({ slug: "alya-bima" }),
       searchParams: Promise.resolve({}),
     });
-    const script = rendered.props.children[0];
-    const json = script.props.dangerouslySetInnerHTML.__html as string;
-    expect(json).not.toContain("<");
-    expect(JSON.parse(json)).toMatchObject({ name: `Pernikahan ${payload}` });
-    expect(script.props.type).toBe("application/ld+json");
+    const children = [rendered.props.children].flat(Infinity) as Array<{
+      props?: { type?: string };
+    }>;
+    expect(
+      children.some((child) => child?.props?.type === "application/ld+json"),
+    ).toBe(false);
   });
 
   it("keeps inactive invitations available only to their owner preview", async () => {

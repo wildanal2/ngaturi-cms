@@ -1,5 +1,9 @@
 import type { InferSelectModel } from "drizzle-orm";
 import type { invitations } from "@/lib/db/schema";
+import {
+  invitationSubdomainsEnabled,
+  isInvitationSubdomainLabel,
+} from "./subdomain";
 
 export type Invitation = InferSelectModel<typeof invitations>;
 
@@ -85,6 +89,62 @@ export function canEditInvitation(
   now = new Date(),
 ): boolean {
   return invitationEntitlements(inv, now).canEdit;
+}
+
+/** Hari acara dihitung dalam WIB, zona waktu yang dipakai undangan. */
+const eventDayFormat = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Jakarta",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+export type SlugEditBlock = "free" | "event_day";
+
+export const SLUG_EDIT_BLOCK_MESSAGE: Record<SlugEditBlock, string> = {
+  free: "Ubah nama tautan hanya tersedia untuk paket berbayar.",
+  event_day: "Nama tautan tidak bisa diubah lagi mulai hari acara.",
+};
+
+/**
+ * Kenapa nama tautan (slug) tidak boleh diubah, atau `null` jika boleh.
+ * Paket gratis tidak bisa mengubahnya sama sekali. Paket berbayar bisa
+ * sampai sebelum hari H; mulai 00:00 WIB hari acara tautan dikunci agar
+ * tautan yang sudah dibagikan ke tamu tetap berlaku.
+ */
+export function slugEditBlock(
+  inv: Pick<Invitation, "isPaid" | "eventDate">,
+  now = new Date(),
+): SlugEditBlock | null {
+  if (!inv.isPaid) return "free";
+  if (
+    inv.eventDate &&
+    eventDayFormat.format(now) >= eventDayFormat.format(inv.eventDate)
+  ) {
+    return "event_day";
+  }
+  return null;
+}
+
+/** Add-on subdomain sudah dibeli untuk undangan berbayar ini (#34). */
+export function hasSubdomainAddon(
+  inv: Pick<Invitation, "isPaid" | "subdomainActivatedAt">,
+): boolean {
+  return inv.isPaid && inv.subdomainActivatedAt !== null;
+}
+
+/**
+ * Undangan disajikan di `<slug>.ngaturi.com`: fitur aktif di server, add-on
+ * dimiliki, dan slug sah sebagai nama host. Selain itu tautan tetap
+ * `ngaturi.com/<slug>`.
+ */
+export function servesOnSubdomain(
+  inv: Pick<Invitation, "slug" | "isPaid" | "subdomainActivatedAt">,
+  enabled = invitationSubdomainsEnabled(),
+): boolean {
+  return (
+    enabled && hasSubdomainAddon(inv) && isInvitationSubdomainLabel(inv.slug)
+  );
 }
 
 export function canPublishInvitation(

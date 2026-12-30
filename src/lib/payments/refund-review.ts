@@ -273,6 +273,14 @@ export async function resolveRefundReview(
           .limit(1);
         entitlementReviewRequired ||= invitation?.isPaid === true;
       }
+      if (pay.kind === "invitation_subdomain" && pay.invitationId) {
+        const [invitation] = await tx
+          .select({ subdomainActivatedAt: invitations.subdomainActivatedAt })
+          .from(invitations)
+          .where(eq(invitations.id, pay.invitationId))
+          .limit(1);
+        entitlementReviewRequired ||= Boolean(invitation?.subdomainActivatedAt);
+      }
     }
 
     const metadata = {

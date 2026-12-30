@@ -16,6 +16,7 @@ import {
   recordProviderReferenceFailure,
 } from "@/lib/payments/reference";
 import { env } from "@/lib/env";
+import { invitationSubdomainsEnabled } from "@/lib/invitation/subdomain";
 import {
   PAYMENT_PENDING_CODE,
   PAYMENT_PENDING_MESSAGE,
@@ -23,7 +24,11 @@ import {
 
 const Body = z.object({
   invitationId: z.string(),
-  kind: z.enum(["invitation_unlock", "invitation_renewal"]),
+  kind: z.enum([
+    "invitation_unlock",
+    "invitation_renewal",
+    "invitation_subdomain",
+  ]),
   plan: z.enum(["basic", "premium"]).optional(),
 });
 
@@ -49,10 +54,21 @@ export async function POST(req: Request) {
       { status: 503 },
     );
   }
-  const db = getDb();
   const { invitationId, kind, plan } = parsed.data;
+  if (kind === "invitation_subdomain" && !invitationSubdomainsEnabled()) {
+    return NextResponse.json(
+      { error: "Subdomain undangan belum tersedia." },
+      { status: 400 },
+    );
+  }
+  const db = getDb();
+  const orderPrefix = {
+    invitation_unlock: "UNL",
+    invitation_renewal: "RNW",
+    invitation_subdomain: "SUB",
+  }[kind];
   // Keep durable references <=30 ASCII characters for historical DOKU compatibility.
-  const orderId = `NG${kind === "invitation_renewal" ? "RNW" : "UNL"}-${crypto.randomUUID().replaceAll("-", "").slice(0, 20)}`;
+  const orderId = `NG${orderPrefix}-${crypto.randomUUID().replaceAll("-", "").slice(0, 20)}`;
   let payment: Awaited<ReturnType<typeof reservePaymentAttempt>>;
   try {
     payment = await reservePaymentAttempt(
@@ -74,6 +90,15 @@ export async function POST(req: Request) {
       renewal_requires_paid_invitation: [
         400,
         "Hanya undangan berbayar yang dapat diperpanjang.",
+      ],
+      subdomain_requires_paid_invitation: [
+        400,
+        "Subdomain hanya tersedia untuk undangan berbayar.",
+      ],
+      subdomain_already_active: [409, "Subdomain undangan ini sudah aktif."],
+      subdomain_invalid_slug: [
+        400,
+        "Nama tautan ini tidak bisa dipakai sebagai subdomain. Ubah nama tautan terlebih dahulu.",
       ],
       payment_in_progress: [409, PAYMENT_PENDING_MESSAGE],
     };
@@ -105,7 +130,9 @@ export async function POST(req: Request) {
       itemName:
         kind === "invitation_renewal"
           ? "Perpanjangan undangan 90 hari"
-          : `Upgrade undangan ${PLANS[plan ?? "basic"].name}`,
+          : kind === "invitation_subdomain"
+            ? "Add-on subdomain undangan"
+            : `Upgrade undangan ${PLANS[plan ?? "basic"].name}`,
       customer: { name: session.user.name, email: session.user.email },
       callbackUrl: callbackUrl.toString(),
     });

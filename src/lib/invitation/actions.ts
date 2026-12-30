@@ -34,6 +34,8 @@ import {
   canSetGalleryPhotoCount,
   editExpiresAtFor,
   maxInvitationsFor,
+  SLUG_EDIT_BLOCK_MESSAGE,
+  slugEditBlock,
 } from "./entitlement";
 import { basicCompositionViolation } from "./composition-entitlement";
 
@@ -542,9 +544,8 @@ export async function updateInvitationSlug(
   rawSlug: string,
 ): Promise<{ ok: true; slug: string } | { ok: false; error: string }> {
   const inv = await loadOwned(invitationId);
-  if (!canEditInvitation(inv)) {
-    return { ok: false, error: "Masa edit gratis sudah berakhir." };
-  }
+  const blocked = slugEditBlock(inv);
+  if (blocked) return { ok: false, error: SLUG_EDIT_BLOCK_MESSAGE[blocked] };
 
   const v = validateCustomSlug(rawSlug);
   if ("error" in v) return { ok: false, error: v.error };

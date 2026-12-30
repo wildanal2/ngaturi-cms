@@ -1,13 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PgDialect } from "drizzle-orm/pg-core";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({
-  select: vi.fn(),
-  from: vi.fn(),
-  where: vi.fn(),
-  orderBy: vi.fn(),
-  limit: vi.fn(),
-}));
+const mocks = vi.hoisted(() => ({ select: vi.fn() }));
 
 vi.mock("@/lib/db", () => ({
   db: { select: mocks.select },
@@ -16,27 +9,23 @@ vi.mock("@/lib/db", () => ({
 import sitemap from "./sitemap";
 afterEach(() => vi.unstubAllEnvs());
 
-describe("sitemap timezone handling", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mocks.select.mockReturnValue({ from: mocks.from });
-    mocks.from.mockReturnValue({ where: mocks.where });
-    mocks.where.mockReturnValue({ orderBy: mocks.orderBy });
-    mocks.orderBy.mockReturnValue({ limit: mocks.limit });
-    mocks.limit.mockResolvedValue([]);
+describe("sitemap", () => {
+  it("lists marketing pages only, never user invitations", async () => {
+    vi.stubEnv("BETTER_AUTH_URL", "https://ngaturi.com");
+    const urls = (await sitemap()).map((entry) => entry.url);
+    expect(urls).toEqual([
+      "https://ngaturi.com/",
+      "https://ngaturi.com/templates",
+      "https://ngaturi.com/pricing",
+      "https://ngaturi.com/legal/privacy",
+      "https://ngaturi.com/legal/terms",
+    ]);
+    expect(urls).not.toContain("https://ngaturi.com/undangan-terbaru");
+    expect(mocks.select).not.toHaveBeenCalled();
   });
 
-  it("compares public expiry to the UTC database clock", async () => {
-    await expect(sitemap()).resolves.toHaveLength(6);
-
-    const condition = mocks.where.mock.calls[0]?.[0];
-    const query = new PgDialect().sqlToQuery(condition).sql;
-    expect(query).toContain("timezone('UTC', now())");
-  });
-
-  it("omits review URLs and avoids querying invitations when indexing is disabled", async () => {
+  it("omits review URLs when indexing is disabled", async () => {
     vi.stubEnv("SITE_INDEXING_ENABLED", "false");
     await expect(sitemap()).resolves.toEqual([]);
-    expect(mocks.select).not.toHaveBeenCalled();
   });
 });

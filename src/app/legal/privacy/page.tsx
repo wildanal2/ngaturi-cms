@@ -2,7 +2,12 @@ import { SiteHeader } from "@/components/marketing/site-header";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = { title: "Kebijakan Privasi — Ngaturi" };
+export const metadata: Metadata = {
+  title: "Kebijakan Privasi",
+  description:
+    "Cara Ngaturi mengumpulkan, memakai, dan melindungi data pribadi pengguna serta tamu undangan digital.",
+  alternates: { canonical: "/legal/privacy" },
+};
 
 export default function PrivacyPage() {
   return (
@@ -21,7 +26,8 @@ export default function PrivacyPage() {
           kedaluwarsa diarsipkan dan dapat dihapus permanen setelah 90 hari.
         </p>
         <p>
-          Untuk permintaan penghapusan data, hubungi kami melalui email dukungan.
+          Untuk permintaan penghapusan data, hubungi kami melalui email
+          dukungan.
         </p>
       </main>
       <SiteFooter />

@@ -194,6 +194,8 @@ export const invitations = pgTable(
     editExpiresAt: timestamp("edit_expires_at"),
     isEditLocked: boolean("is_edit_locked").notNull().default(false),
     paidAt: timestamp("paid_at"),
+    // Add-on subdomain (#34): set once paid; null = served at /<slug> only.
+    subdomainActivatedAt: timestamp("subdomain_activated_at"),
 
     status: invitationStatus("status").notNull().default("draft"),
     customizationLevel: customizationLevel("customization_level")
@@ -402,6 +404,7 @@ export const purchaseKind = pgEnum("purchase_kind", [
   "invitation_unlock",
   "invitation_renewal",
   "business_subscription",
+  "invitation_subdomain",
 ]);
 
 export const payments = pgTable(

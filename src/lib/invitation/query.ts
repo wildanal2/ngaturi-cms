@@ -3,6 +3,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { invitations, guestInvites } from "@/lib/db/schema";
 import type { GlobalSettings, SectionData } from "@/sections/types";
+import { servesOnSubdomain } from "./entitlement";
 
 export interface PublicInvitation {
   id: string;
@@ -15,6 +16,8 @@ export interface PublicInvitation {
   eventDate: string | null;
   expiresAt: string | null;
   hasWatermark: boolean;
+  /** Served at `<slug>.ngaturi.com` (add-on owned and feature enabled). */
+  onSubdomain: boolean;
   sections: SectionData[];
   global: GlobalSettings;
 }
@@ -43,6 +46,7 @@ export const getPublicInvitation = cache(async function getPublicInvitation(
     eventDate: row.eventDate?.toISOString() ?? null,
     expiresAt: row.expiresAt?.toISOString() ?? null,
     hasWatermark: row.hasWatermark,
+    onSubdomain: servesOnSubdomain(row),
     sections: row.sections as SectionData[],
     global: row.globalSettings as GlobalSettings,
   };
