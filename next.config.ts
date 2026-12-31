@@ -17,6 +17,14 @@ const nextConfig: NextConfig = {
       // Merged into /invitations. Redirecting here, before any HTML streams,
       // avoids a second in-browser navigation that cancels pending requests.
       { source: "/dashboard", destination: "/invitations", permanent: false },
+      // Used to list real users' invitations without their opt-in (#26). The
+      // template catalog shows the same designs with sample data. Browsers
+      // cache this, so a future opt-in gallery needs a new URL.
+      {
+        source: "/undangan-terbaru",
+        destination: "/templates",
+        permanent: true,
+      },
       // Legacy links and persisted asset URLs share the canonical template.
       {
         source: "/templates/enchanted-garden/:path*",

@@ -14,9 +14,6 @@ export function SiteHeader() {
           <Link href="/pricing" className="hover:text-ink">
             Harga
           </Link>
-          <Link href="/undangan-terbaru" className="hover:text-ink">
-            Pengguna mencoba
-          </Link>
         </nav>
         <HeaderAuth />
       </div>

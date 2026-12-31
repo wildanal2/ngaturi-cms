@@ -10,3 +10,12 @@ it("redirects the legacy /dashboard page at the HTTP level", async () => {
     permanent: false,
   });
 });
+
+// The page listed real users' invitations without their opt-in (#26).
+it("sends the retired public invitation list to the template catalog", async () => {
+  expect(await nextConfig.redirects?.()).toContainEqual({
+    source: "/undangan-terbaru",
+    destination: "/templates",
+    permanent: true,
+  });
+});

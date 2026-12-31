@@ -23,7 +23,7 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   "register",
   "settings",
   "templates",
-  "undangan-terbaru",
+  "undangan-terbaru", // retired page, still redirected in next.config.ts
   "robots.txt",
   "sitemap.xml",
   "llms.txt",
