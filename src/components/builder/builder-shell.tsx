@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import { Toaster, toast } from "sonner";
 import { useBuilder } from "@/stores/builder-store";
@@ -51,6 +52,7 @@ export function BuilderShell({
   const dirty = useBuilder((s) => s.dirty);
   const markClean = useBuilder((s) => s.markClean);
   const [saveState, setSaveState] = useState<SaveState>("idle");
+  const router = useRouter();
   const [publishing, setPublishing] = useState(false);
   const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
   const [preparingTemplate, setPreparingTemplate] = useState(false);
@@ -261,7 +263,19 @@ export function BuilderShell({
       toast.success("Undangan terbit!");
       window.open(`/${res.slug}`, "_blank");
     } else {
-      toast.error(res.error);
+      toast.error(
+        res.error,
+        res.airtimeOver
+          ? {
+              duration: 10_000,
+              action: {
+                label: "Lihat pilihan",
+                onClick: () =>
+                  router.push(`/invitations/${invitationId}/unlock`),
+              },
+            }
+          : undefined,
+      );
     }
   }
 
