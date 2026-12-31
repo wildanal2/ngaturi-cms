@@ -1,4 +1,5 @@
 import { asc } from "drizzle-orm";
+import { requireAdmin } from "@/lib/auth/helpers";
 import { db } from "@/lib/db";
 import { templates } from "@/lib/db/schema";
 import {
@@ -7,6 +8,8 @@ import {
 } from "@/lib/admin/actions";
 
 export default async function AdminTemplates() {
+  // Every admin page checks access itself, before reading data.
+  await requireAdmin();
   const rows = await db.select().from(templates).orderBy(asc(templates.name));
 
   return (

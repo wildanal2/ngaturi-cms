@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { requireAdmin } from "@/lib/auth/helpers";
 import { db } from "@/lib/db";
 import { invitations, rsvpResponses, users } from "@/lib/db/schema";
 import {
@@ -7,6 +8,8 @@ import {
 } from "@/lib/payments/reporting";
 
 export default async function AdminHome() {
+  // Every admin page checks access itself, before reading data.
+  await requireAdmin();
   const [[u], [inv], [pub], revenue, refundReviews, [rsvp]] = await Promise.all(
     [
       db.select({ n: sql<number>`count(*)::int` }).from(users),

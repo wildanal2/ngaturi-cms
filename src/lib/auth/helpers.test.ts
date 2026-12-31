@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   limit: vi.fn(),
   headers: vi.fn(),
   redirect: vi.fn(),
+  deleteUserSessions: vi.fn(),
 }));
 
 vi.mock("react", async (importOriginal) => ({
@@ -18,11 +19,21 @@ vi.mock("react", async (importOriginal) => ({
 vi.mock("next/headers", () => ({ headers: mocks.headers }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 vi.mock("./config", () => ({
-  auth: { api: { getSession: mocks.getSession } },
+  auth: {
+    api: { getSession: mocks.getSession },
+    $context: Promise.resolve({
+      internalAdapter: { deleteUserSessions: mocks.deleteUserSessions },
+    }),
+  },
 }));
 vi.mock("@/lib/db", () => ({ getDb: mocks.getDb }));
 
-import { getSession, requireAdmin, requireUser } from "./helpers";
+import {
+  getSession,
+  requireAdmin,
+  requireUser,
+  revokeUserSessions,
+} from "./helpers";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -31,7 +42,7 @@ beforeEach(() => {
   mocks.select.mockReturnValue({ from: mocks.from });
   mocks.from.mockReturnValue({ where: mocks.where });
   mocks.where.mockReturnValue({ limit: mocks.limit });
-  mocks.limit.mockResolvedValue([{ status: "active" }]);
+  mocks.limit.mockResolvedValue([{ status: "active", role: "user" }]);
   mocks.redirect.mockImplementation((destination: string) => {
     throw new Error(`redirect:${destination}`);
   });
@@ -42,7 +53,7 @@ describe("auth server helpers", () => {
     const session = { user: { id: "user-1", role: "user" } };
     mocks.getSession.mockResolvedValue(session);
 
-    await expect(getSession()).resolves.toBe(session);
+    await expect(getSession()).resolves.toEqual(session);
     expect(mocks.getSession).toHaveBeenCalledWith({
       headers: expect.any(Headers),
     });
@@ -98,11 +109,38 @@ describe("auth server helpers", () => {
   it("allows admins and rejects non-admin sessions", async () => {
     const admin = { user: { id: "admin-1", role: "admin" } };
     mocks.getSession.mockResolvedValueOnce(admin);
-    await expect(requireAdmin()).resolves.toBe(admin);
+    mocks.limit.mockResolvedValueOnce([{ status: "active", role: "admin" }]);
+    await expect(requireAdmin()).resolves.toEqual(admin);
 
     mocks.getSession.mockResolvedValueOnce({
       user: { id: "user-1", role: "user" },
     });
     await expect(requireAdmin()).rejects.toThrow("redirect:/invitations");
+  });
+
+  it("uses the current database role, not the one stored at sign-in", async () => {
+    mocks.getSession.mockResolvedValue({
+      user: { id: "user-1", role: "admin" },
+    });
+    mocks.limit.mockResolvedValueOnce([{ status: "active", role: "user" }]);
+    await expect(requireAdmin()).rejects.toThrow("redirect:/invitations");
+
+    mocks.getSession.mockResolvedValue({
+      user: { id: "user-1", role: "user" },
+    });
+    mocks.limit.mockResolvedValueOnce([{ status: "active", role: "admin" }]);
+    await expect(requireAdmin()).resolves.toMatchObject({
+      user: { role: "admin" },
+    });
+  });
+
+  it("revokes sessions without failing the account change on a Redis error", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.deleteUserSessions.mockRejectedValueOnce(new Error("redis down"));
+
+    await expect(revokeUserSessions("user-1")).resolves.toBeUndefined();
+    expect(mocks.deleteUserSessions).toHaveBeenCalledWith("user-1");
+    expect(log).toHaveBeenCalledOnce();
+    log.mockRestore();
   });
 });

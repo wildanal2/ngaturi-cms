@@ -1,9 +1,12 @@
 import { asc } from "drizzle-orm";
+import { requireAdmin } from "@/lib/auth/helpers";
 import { db } from "@/lib/db";
 import { musicTracks } from "@/lib/db/schema";
 import { upsertMusicTrack, deleteMusicTrack } from "@/lib/admin/actions";
 
 export default async function AdminMusic() {
+  // Every admin page checks access itself, before reading data.
+  await requireAdmin();
   const rows = await db
     .select()
     .from(musicTracks)

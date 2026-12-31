@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { musicTracks, templates, users } from "@/lib/db/schema";
-import { requireAdmin } from "@/lib/auth/helpers";
+import { requireAdmin, revokeUserSessions } from "@/lib/auth/helpers";
 
 function slugify(s: string) {
   return s
@@ -56,6 +56,7 @@ export async function setUserRole(
     .update(users)
     .set({ role, updatedAt: new Date() })
     .where(eq(users.id, userId));
+  if (role !== "admin") await revokeUserSessions(userId);
   revalidatePath("/admin/users");
 }
 
@@ -68,6 +69,7 @@ export async function setUserStatus(
     .update(users)
     .set({ status, updatedAt: new Date() })
     .where(eq(users.id, userId));
+  if (status !== "active") await revokeUserSessions(userId);
   revalidatePath("/admin/users");
 }
 

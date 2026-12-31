@@ -1,9 +1,12 @@
 import { desc } from "drizzle-orm";
+import { requireAdmin } from "@/lib/auth/helpers";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { setUserRole, setUserStatus } from "@/lib/admin/actions";
 
 export default async function AdminUsers() {
+  // Every admin page checks access itself, before reading data.
+  await requireAdmin();
   const rows = await db
     .select()
     .from(users)
