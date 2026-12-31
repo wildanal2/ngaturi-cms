@@ -19,7 +19,9 @@ import {
   fetchTrustedImageSource,
   MAX_AUDIO_BYTES,
   tryAcquireNodeUploadSlot,
+  UploadTimeoutError,
   UploadTooLargeError,
+  withNodeTransformSlot,
 } from "@/lib/image-processing/upload-safety";
 import {
   canEditInvitation,
@@ -52,7 +54,7 @@ async function handleUpload(req: Request) {
 
   const releaseNodeSlot = getWorkerEnv()
     ? () => {}
-    : tryAcquireNodeUploadSlot();
+    : tryAcquireNodeUploadSlot(session.user.id);
   if (!releaseNodeSlot) {
     return NextResponse.json(
       { error: "Upload sedang penuh. Coba lagi." },
@@ -68,6 +70,12 @@ async function handleUpload(req: Request) {
         return NextResponse.json(
           { error: "Ukuran upload terlalu besar." },
           { status: 413 },
+        );
+      }
+      if (error instanceof UploadTimeoutError) {
+        return NextResponse.json(
+          { error: "Upload terlalu lama. Periksa koneksi lalu coba lagi." },
+          { status: 408 },
         );
       }
       return NextResponse.json(
@@ -239,7 +247,14 @@ async function handleUpload(req: Request) {
         file instanceof File
           ? await file.arrayBuffer()
           : await fetchTrustedImageSource(sourceUrl as string, maxImageBytes);
-      ({ bytes: out, width, height } = await processor.process(input, crop));
+      const transform = () => processor.process(input, crop);
+      ({
+        bytes: out,
+        width,
+        height,
+      } = await (workerImages
+        ? transform()
+        : withNodeTransformSlot(transform)));
     } catch (error) {
       if (error instanceof UploadTooLargeError) {
         return NextResponse.json(

@@ -4,7 +4,9 @@ import {
   detectAudio,
   fetchTrustedImageSource,
   tryAcquireNodeUploadSlot,
+  UploadTimeoutError,
   UploadTooLargeError,
+  withNodeTransformSlot,
 } from "./upload-safety";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -18,17 +20,77 @@ describe("bounded upload input", () => {
       detectAudio(new TextEncoder().encode("xxxxftypavif").buffer),
     ).toBeNull();
   });
-  it("caps simultaneous Node uploads without a waiting queue", () => {
-    const releaseOne = tryAcquireNodeUploadSlot();
-    const releaseTwo = tryAcquireNodeUploadSlot();
-    expect(releaseOne).not.toBeNull();
-    expect(releaseTwo).not.toBeNull();
-    expect(tryAcquireNodeUploadSlot()).toBeNull();
-    releaseOne?.();
-    const releaseThree = tryAcquireNodeUploadSlot();
-    expect(releaseThree).not.toBeNull();
-    releaseTwo?.();
-    releaseThree?.();
+  it("caps simultaneous Node uploads per account and overall", () => {
+    const held = ["a", "a"].map((id) => tryAcquireNodeUploadSlot(id));
+    expect(held).not.toContain(null);
+    // One account cannot take the slots of everyone else.
+    expect(tryAcquireNodeUploadSlot("a")).toBeNull();
+    held.push(
+      ...["b", "b", "c", "c"].map((id) => tryAcquireNodeUploadSlot(id)),
+    );
+    expect(held).not.toContain(null);
+    expect(tryAcquireNodeUploadSlot("d")).toBeNull();
+
+    held.shift()?.();
+    const again = tryAcquireNodeUploadSlot("a");
+    expect(again).not.toBeNull();
+    [...held, again].forEach((release) => release?.());
+  });
+
+  it("queues transforms beyond two and frees the slot after a failure", async () => {
+    let running = 0;
+    let peak = 0;
+    const work = (fail: boolean) => async () => {
+      peak = Math.max(peak, ++running);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      running--;
+      if (fail) throw new Error("bad image");
+    };
+    const results = await Promise.allSettled(
+      [true, false, true, false, false].map((f) =>
+        withNodeTransformSlot(work(f)),
+      ),
+    );
+    expect(peak).toBe(2);
+    expect(results.map((r) => r.status)).toEqual([
+      "rejected",
+      "fulfilled",
+      "rejected",
+      "fulfilled",
+      "fulfilled",
+    ]);
+    await expect(withNodeTransformSlot(async () => "ok")).resolves.toBe("ok");
+  });
+
+  it.each([
+    ["stalls", { idleMs: 20, totalMs: 5_000 }, Infinity],
+    ["trickles past the total time", { idleMs: 5_000, totalMs: 60 }, 10],
+  ])("drops a body that %s", async (_label, limits, everyMs) => {
+    const cancelled = vi.fn();
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const req = new Request("http://localhost", {
+      method: "POST",
+      headers: { "content-type": "multipart/form-data; boundary=x" },
+      body: new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array(1));
+          if (Number.isFinite(everyMs))
+            timer = setInterval(
+              () => controller.enqueue(new Uint8Array(1)),
+              everyMs,
+            );
+        },
+        cancel() {
+          clearInterval(timer);
+          cancelled();
+        },
+      }),
+      duplex: "half",
+    } as RequestInit);
+    await expect(boundedFormData(req, limits)).rejects.toBeInstanceOf(
+      UploadTimeoutError,
+    );
+    expect(cancelled).toHaveBeenCalledOnce();
   });
   it("rejects oversized declared multipart before reading the body", async () => {
     const req = new Request("http://localhost", {

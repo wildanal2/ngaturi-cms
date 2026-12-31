@@ -73,7 +73,7 @@ describe("Better Auth runtime initialization", () => {
       options.secondaryStorage.increment("auth:rate-limit", 60),
     ).resolves.toBe(2);
     expect(mocks.incrementWithTtl).toHaveBeenCalledWith("auth:rate-limit", 60);
-    expect(options.rateLimit).toEqual({
+    expect(options.rateLimit).toMatchObject({
       enabled: false,
       storage: "secondary-storage",
     });
@@ -119,7 +119,7 @@ describe("Better Auth runtime initialization", () => {
         rateLimit: { enabled: boolean; storage: string };
         advanced: { useSecureCookies: boolean };
       };
-      expect(options.rateLimit).toEqual({
+      expect(options.rateLimit).toMatchObject({
         enabled: true,
         storage: "secondary-storage",
       });

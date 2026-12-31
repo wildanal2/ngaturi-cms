@@ -26,7 +26,7 @@ import { isTemplateChangeCategoryCompatible } from "@/lib/templates/compatibilit
 import { makeSlug, validateCustomSlug } from "./slug";
 import { CompositionSchema } from "@/sections/schema";
 import type { GlobalSettings, SectionData } from "@/sections/types";
-import { publicationExpiry } from "./publication";
+import { isAirtimeOver, publicationExpiry } from "./publication";
 import {
   canChangeToTemplate,
   canEditInvitation,
@@ -493,7 +493,10 @@ export async function saveComposition(
 
 export async function publishInvitation(
   invitationId: string,
-): Promise<{ ok: true; slug: string } | { ok: false; error: string }> {
+): Promise<
+  | { ok: true; slug: string }
+  | { ok: false; error: string; airtimeOver?: boolean }
+> {
   const session = await requireUser();
   const result = await db.transaction(async (tx) => {
     const [inv] = await tx
@@ -516,7 +519,16 @@ export async function publishInvitation(
     }
 
     const now = new Date();
-    const expiresAt = publicationExpiry(inv.eventDate, inv.expiresAt, now);
+    if (isAirtimeOver(inv, now)) {
+      return {
+        ok: false as const,
+        error: `Masa tayang undangan sudah berakhir. ${
+          inv.isPaid ? "Beli perpanjangan" : "Upgrade"
+        } untuk menayangkannya lagi.`,
+        airtimeOver: true,
+      };
+    }
+    const expiresAt = publicationExpiry(inv, now);
 
     await tx
       .update(invitations)

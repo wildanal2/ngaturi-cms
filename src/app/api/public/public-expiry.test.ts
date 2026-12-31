@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   insert: vi.fn(),
   headers: vi.fn(),
   rateLimit: vi.fn(),
+  allowWithoutClientIp: vi.fn(),
   verifyTurnstile: vi.fn(),
   getSession: vi.fn(),
 }));
@@ -23,7 +24,10 @@ vi.mock("@/lib/invitation/guest-authorization", () => ({
   authorizeGuest: mocks.authorizeGuest,
 }));
 vi.mock("next/headers", () => ({ headers: mocks.headers }));
-vi.mock("@/lib/rate-limit", () => ({ rateLimit: mocks.rateLimit }));
+vi.mock("@/lib/rate-limit", () => ({
+  rateLimit: mocks.rateLimit,
+  allowWithoutClientIp: mocks.allowWithoutClientIp,
+}));
 vi.mock("@/lib/turnstile", () => ({
   verifyTurnstile: mocks.verifyTurnstile,
 }));
@@ -71,6 +75,7 @@ beforeEach(() => {
     new Headers({ "x-forwarded-for": "127.0.0.1" }),
   );
   mocks.rateLimit.mockResolvedValue(true);
+  mocks.allowWithoutClientIp.mockResolvedValue(true);
   mocks.verifyTurnstile.mockResolvedValue(true);
   mocks.getSession.mockResolvedValue(null);
   mocks.authorizeGuest.mockResolvedValue({
@@ -255,24 +260,52 @@ describe("public submission expiry enforcement", () => {
         "x-forwarded-for": "198.51.100.1",
       }),
     );
-    mocks.rateLimit.mockResolvedValue(false);
+    mocks.allowWithoutClientIp.mockResolvedValue(false);
     const response = await postRsvp(
       new Request(
         "http://localhost/api/public/11111111-1111-4111-8111-111111111111/rsvp",
         {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: "{}",
+          body: JSON.stringify({ name: "Tamu", status: "attending" }),
         },
       ),
       context(),
     );
     expect(response.status).toBe(429);
-    expect(mocks.rateLimit).toHaveBeenCalledWith("rsvp:unknown", 5, 60);
+    // Never a key shared by the whole site: only this invitation's budget.
+    expect(mocks.rateLimit).not.toHaveBeenCalled();
+    expect(mocks.allowWithoutClientIp).toHaveBeenCalledWith(
+      "rsvp",
+      "11111111-1111-4111-8111-111111111111",
+    );
+    expect(mocks.verifyTurnstile).toHaveBeenCalledWith(undefined, null);
   });
 
+  it.each([
+    ["an invalid body", "{}", true],
+    [
+      "a failed Turnstile check",
+      JSON.stringify({ name: "Tamu", status: "attending" }),
+      false,
+    ],
+  ])(
+    "does not spend the invitation's budget on %s",
+    async (_label, body, human) => {
+      mocks.verifyTurnstile.mockResolvedValue(human);
+      const response = await postRsvp(
+        new Request("http://localhost/rsvp", { method: "POST", body }),
+        context(),
+      );
+      expect(response.status).toBe(400);
+      expect(mocks.allowWithoutClientIp).not.toHaveBeenCalled();
+    },
+  );
+
   it("does not bypass RSVP rate limiting when Redis fails", async () => {
-    mocks.rateLimit.mockRejectedValue(new Error("redis unavailable"));
+    mocks.allowWithoutClientIp.mockRejectedValue(
+      new Error("redis unavailable"),
+    );
 
     await expect(
       postRsvp(
@@ -281,7 +314,7 @@ describe("public submission expiry enforcement", () => {
           {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: "{}",
+            body: JSON.stringify({ name: "Tamu", status: "attending" }),
           },
         ),
         context(),

@@ -38,8 +38,9 @@ it("keeps disabled templates visible to admin and permits reactivation with path
   const html = renderToStaticMarkup(await AdminTemplates());
   expect(html).toContain("Navy Elegan");
   expect(html).toContain("Nonaktif");
-  await toggleTemplateActive("navy-elegan", true);
   expect(mocks.requireAdmin).toHaveBeenCalledOnce();
+  await toggleTemplateActive("navy-elegan", true);
+  expect(mocks.requireAdmin).toHaveBeenCalledTimes(2);
   expect(mocks.update).toHaveBeenCalledWith(templates);
   expect(mocks.set).toHaveBeenCalledWith({
     isActive: true,

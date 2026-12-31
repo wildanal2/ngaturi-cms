@@ -202,6 +202,26 @@ describe("publishInvitation renewal safety", () => {
     );
   });
 
+  it("requires a renewal after expiry even when the event date moved", async () => {
+    const { set } = transactionBuilder({
+      ...invitation,
+      isPaid: true,
+      publishedAt: new Date("2020-01-01T00:00:00.000Z"),
+      paidAt: new Date("2020-01-02T00:00:00.000Z"),
+      expiresAt: new Date("2020-03-01T00:00:00.000Z"),
+      eventDate: new Date("2099-01-01T00:00:00.000Z"),
+    });
+
+    await expect(publishInvitation(invitation.id)).resolves.toEqual({
+      ok: false,
+      error:
+        "Masa tayang undangan sudah berakhir. Beli perpanjangan untuk menayangkannya lagi.",
+      airtimeOver: true,
+    });
+    expect(set).not.toHaveBeenCalled();
+    expect(mocks.updateTag).not.toHaveBeenCalled();
+  });
+
   it("rejects an expired trial on the server", async () => {
     const { set } = transactionBuilder({
       ...invitation,

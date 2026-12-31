@@ -19,15 +19,16 @@ export const getSession = cache(
     if (!session) return null;
 
     // The stored session holds a snapshot of the user from sign-in. Re-read the
-    // account state so suspension, soft deletion, or a deleted row takes effect
-    // immediately for every authoritative server operation.
+    // account state so suspension, soft deletion, a deleted row, or a changed
+    // role takes effect immediately for every authoritative server operation.
     const [account] = await getDb()
-      .select({ status: users.status })
+      .select({ status: users.status, role: users.role })
       .from(users)
       .where(eq(users.id, session.user.id))
       .limit(1);
 
-    return account?.status === "active" ? session : null;
+    if (account?.status !== "active") return null;
+    return { ...session, user: { ...session.user, role: account.role } };
   },
 );
 
@@ -44,4 +45,17 @@ export async function requireAdmin(): Promise<Session> {
   const role = (session.user as { role?: string }).role;
   if (role !== "admin") redirect("/invitations");
   return session;
+}
+
+/**
+ * Sign a user out everywhere. `getSession` already re-reads role and status,
+ * so a Redis failure here must not undo or hide the account change itself.
+ */
+export async function revokeUserSessions(userId: string): Promise<void> {
+  try {
+    const { internalAdapter } = await auth.$context;
+    await internalAdapter.deleteUserSessions(userId);
+  } catch (error) {
+    console.error("[auth] could not revoke user sessions", error);
+  }
 }

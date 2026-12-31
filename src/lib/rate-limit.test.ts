@@ -8,7 +8,7 @@ vi.mock("@/lib/redis", () => ({
   redis: { incrementWithTtl: mocks.incrementWithTtl },
 }));
 
-import { rateLimit } from "./rate-limit";
+import { allowWithoutClientIp, rateLimit } from "./rate-limit";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -25,6 +25,19 @@ describe("Redis-backed rate limiting", () => {
       "rl:guestbook:client",
       60,
     );
+  });
+
+  it("budgets submissions without a client IP per invitation", async () => {
+    mocks.incrementWithTtl.mockImplementation(async (key: string) =>
+      key.endsWith(":busy") ? 61 : 1,
+    );
+
+    await expect(allowWithoutClientIp("rsvp", "busy")).resolves.toBe(false);
+    await expect(allowWithoutClientIp("rsvp", "other")).resolves.toBe(true);
+    await expect(allowWithoutClientIp("gb", "other")).resolves.toBe(true);
+    expect(
+      new Set(mocks.incrementWithTtl.mock.calls.map(([k]) => k)).size,
+    ).toBe(3);
   });
 
   it("fails closed when Redis is unavailable", async () => {
