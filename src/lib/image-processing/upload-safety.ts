@@ -1,21 +1,59 @@
 export class UploadTooLargeError extends Error {}
 export class UploadValidationError extends Error {}
+export class UploadTimeoutError extends Error {}
 
 export const MAX_AUDIO_BYTES = 15 * 1024 * 1024;
 const MULTIPART_OVERHEAD_BYTES = 64 * 1024;
-let activeNodeUploads = 0;
+const MAX_NODE_UPLOADS = 6;
+const MAX_NODE_UPLOADS_PER_USER = 2;
+const MAX_NODE_TRANSFORMS = 2;
+/** Generous for a slow phone, but a stalled body cannot hold a slot for long. */
+const BODY_TIMEOUT = { idleMs: 15_000, totalMs: 120_000 };
 
-/** Cap request buffering as well as transforms on small Node instances. */
-export function tryAcquireNodeUploadSlot(): (() => void) | null {
-  if (activeNodeUploads >= 2) return null;
+let activeNodeUploads = 0;
+const activeUploadsByUser = new Map<string, number>();
+let activeNodeTransforms = 0;
+const waitingTransforms: (() => void)[] = [];
+
+/** Cap request buffering on small Node instances, overall and per account. */
+export function tryAcquireNodeUploadSlot(userId: string): (() => void) | null {
+  const own = activeUploadsByUser.get(userId) ?? 0;
+  if (activeNodeUploads >= MAX_NODE_UPLOADS || own >= MAX_NODE_UPLOADS_PER_USER)
+    return null;
   activeNodeUploads++;
+  activeUploadsByUser.set(userId, own + 1);
   return () => {
     activeNodeUploads--;
+    const left = (activeUploadsByUser.get(userId) ?? 1) - 1;
+    if (left > 0) activeUploadsByUser.set(userId, left);
+    else activeUploadsByUser.delete(userId);
   };
 }
 
-/** Reject on Content-Length when available, and stop reading at the bounded cap otherwise. */
-export async function boundedFormData(req: Request): Promise<FormData> {
+/** Queue CPU-heavy work. The upload slots above bound how many can wait. */
+export async function withNodeTransformSlot<T>(
+  work: () => Promise<T>,
+): Promise<T> {
+  if (activeNodeTransforms < MAX_NODE_TRANSFORMS) activeNodeTransforms++;
+  // The finishing transform hands its slot over, so the count is unchanged.
+  else await new Promise<void>((resolve) => waitingTransforms.push(resolve));
+  try {
+    return await work();
+  } finally {
+    const next = waitingTransforms.shift();
+    if (next) next();
+    else activeNodeTransforms--;
+  }
+}
+
+/**
+ * Reject on Content-Length when available, and stop reading at the bounded cap
+ * otherwise. A body that stalls or takes too long is dropped.
+ */
+export async function boundedFormData(
+  req: Request,
+  { idleMs, totalMs } = BODY_TIMEOUT,
+): Promise<FormData> {
   if (
     !req.headers
       .get("content-type")
@@ -31,18 +69,27 @@ export async function boundedFormData(req: Request): Promise<FormData> {
   if (!req.body) throw new UploadValidationError("Form upload tidak valid.");
   const reader = req.body.getReader();
   const chunks: Uint8Array[] = [];
+  const deadline = Date.now() + totalMs;
   let total = 0;
+  let finished = false;
   try {
     while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
+      const { value, done } = await readBefore(
+        reader,
+        Math.min(idleMs, deadline - Date.now()),
+      );
+      if (done) {
+        finished = true;
+        break;
+      }
       total += value.byteLength;
       if (total > maxBytes) throw new UploadTooLargeError();
       chunks.push(value);
     }
   } finally {
     reader.releaseLock();
-    if (total > maxBytes) await req.body.cancel().catch(() => {});
+    // Not awaited: cancelling a stalled connection may itself never settle.
+    if (!finished) void req.body.cancel().catch(() => {});
   }
   const bytes = new Uint8Array(total);
   let offset = 0;
@@ -50,12 +97,31 @@ export async function boundedFormData(req: Request): Promise<FormData> {
     bytes.set(chunk, offset);
     offset += chunk.byteLength;
   }
+  chunks.length = 0;
   try {
     return await new Response(bytes, {
       headers: { "content-type": req.headers.get("content-type")! },
     }).formData();
   } catch {
     throw new UploadValidationError("Form upload tidak valid.");
+  }
+}
+
+async function readBefore(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  waitMs: number,
+) {
+  if (waitMs <= 0) throw new UploadTimeoutError();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      reader.read(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new UploadTimeoutError()), waitMs);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
   }
 }
 
