@@ -36,7 +36,6 @@ cp .env.example .env.local     # isi kredensial
 npm install
 npm run db:migrate             # buat schema
 npm run db:seed                # muat template + promosikan ADMIN_EMAILS
-npm run demo:showcase          # (opsional) undangan contoh utk landing
 npm run dev
 ```
 
@@ -367,7 +366,7 @@ Template = preset section + palet, di `src/lib/templates/catalog.ts`:
 ## Scripts
 
 `dev` · `build` · `start` · `typecheck` · `lint` · `format`
-`db:check` · `db:generate` · `db:migrate` · `db:push` · `db:seed` · `db:studio` · `demo:showcase`
+`db:check` · `db:generate` · `db:migrate` · `db:push` · `db:seed` · `db:studio`
 
 ## Struktur
 
@@ -384,7 +383,7 @@ src/
   components/builder/  shell, canvas, inspector, section-list, field-editors, crop-dialog, device-frame
   lib/
     auth/ db/ redis/ storage/ payments/ turnstile
-    invitation/  actions · query · entitlement · guests · moderation · showcase · cron
+    invitation/  actions · query · entitlement · guests · moderation · cron
     templates/   catalog · hydrate
   stores/builder-store.ts   Zustand + zundo
 ```
