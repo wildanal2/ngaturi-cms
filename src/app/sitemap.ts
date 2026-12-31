@@ -4,9 +4,8 @@ import { siteIndexingEnabled } from "@/lib/site-indexing";
 export const dynamic = "force-dynamic";
 
 /**
- * Marketing pages only. User invitations (and the /undangan-terbaru gallery
- * that links to them) hold personal data and are noindex, so they are not
- * advertised to crawlers here.
+ * Marketing pages only. User invitations hold personal data and are noindex,
+ * so they are not advertised to crawlers here.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (!siteIndexingEnabled()) return [];
