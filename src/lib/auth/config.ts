@@ -65,6 +65,12 @@ function createAuth() {
     rateLimit: {
       enabled: secureAuthOrigin,
       storage: "secondary-storage",
+      // Without a trusted client IP, Better Auth counts everyone in one bucket
+      // per path, so a few requests would block sign-in for all users.
+      customRules: {
+        "/**": (request, rule) =>
+          request.headers.has(TRUSTED_CLIENT_IP_HEADER) ? rule : false,
+      },
     },
 
     advanced: {

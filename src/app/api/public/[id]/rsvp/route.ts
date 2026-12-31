@@ -4,7 +4,7 @@ import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { invitations, rsvpResponses } from "@/lib/db/schema";
-import { rateLimit } from "@/lib/rate-limit";
+import { allowWithoutClientIp, rateLimit } from "@/lib/rate-limit";
 import { verifyTurnstile } from "@/lib/turnstile";
 import { isInvitationPubliclyActive } from "@/lib/invitation/visibility";
 import { authorizeGuest } from "@/lib/invitation/guest-authorization";
@@ -29,14 +29,11 @@ export async function POST(
   if (!z.uuid().safeParse(id).success)
     return NextResponse.json({ error: "Data tidak valid." }, { status: 400 });
   const h = await headers();
-  const ip = trustedClientIp(h) ?? "unknown";
+  const ip = trustedClientIp(h);
+  const tooMany = () =>
+    NextResponse.json({ error: "Terlalu banyak percobaan." }, { status: 429 });
 
-  if (!(await rateLimit(`rsvp:${ip}`, 5, 60))) {
-    return NextResponse.json(
-      { error: "Terlalu banyak percobaan." },
-      { status: 429 },
-    );
-  }
+  if (ip && !(await rateLimit(`rsvp:${ip}`, 5, 60))) return tooMany();
 
   const json = await req.json().catch(() => null);
   const parsed = Body.safeParse(json);
@@ -52,6 +49,7 @@ export async function POST(
       { status: 400 },
     );
   }
+  if (!ip && !(await allowWithoutClientIp("rsvp", id))) return tooMany();
 
   const [inv] = await db
     .select({
@@ -100,7 +98,7 @@ export async function POST(
         status: parsed.data.status,
         guestCount: parsed.data.guest_count,
         message: parsed.data.message || null,
-        ipAddress: ip.slice(0, 64),
+        ipAddress: ip?.slice(0, 64) ?? null,
         userAgent: h.get("user-agent")?.slice(0, 500) ?? null,
       });
       return 200;

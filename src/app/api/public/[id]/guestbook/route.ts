@@ -4,7 +4,7 @@ import { z } from "zod";
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { invitations, guestbookMessages } from "@/lib/db/schema";
-import { rateLimit } from "@/lib/rate-limit";
+import { allowWithoutClientIp, rateLimit } from "@/lib/rate-limit";
 import { verifyTurnstile } from "@/lib/turnstile";
 import {
   canViewInvitation,
@@ -80,14 +80,11 @@ export async function POST(
   if (!z.uuid().safeParse(id).success)
     return NextResponse.json({ error: "Data tidak valid." }, { status: 400 });
   const h = await headers();
-  const ip = trustedClientIp(h) ?? "unknown";
+  const ip = trustedClientIp(h);
+  const tooMany = () =>
+    NextResponse.json({ error: "Terlalu banyak percobaan." }, { status: 429 });
 
-  if (!(await rateLimit(`gb:${ip}`, 5, 60))) {
-    return NextResponse.json(
-      { error: "Terlalu banyak percobaan." },
-      { status: 429 },
-    );
-  }
+  if (ip && !(await rateLimit(`gb:${ip}`, 5, 60))) return tooMany();
 
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
@@ -101,6 +98,7 @@ export async function POST(
       { status: 400 },
     );
   }
+  if (!ip && !(await allowWithoutClientIp("gb", id))) return tooMany();
 
   const [inv] = await db
     .select({
@@ -148,7 +146,7 @@ export async function POST(
       name: guest.guestName,
       message: parsed.data.message,
       status,
-      ipAddress: ip.slice(0, 64),
+      ipAddress: ip?.slice(0, 64) ?? null,
     })
     .returning({
       id: guestbookMessages.id,
